@@ -49,7 +49,7 @@ import {
 
 import { DEFAULT_AI_SETTINGS, getAssistant, type AiSettings } from './assistant'
 import { getDiscoveryProvider, getReverseGeocoder } from './discovery'
-import { getProviders } from './geocoder'
+import { getFailoverProvider, getProviders } from './geocoder'
 import { getRepository } from './repository'
 import type { AppState, GeocodingRound } from './types'
 
@@ -306,6 +306,7 @@ async function geocodePass(
 
     const baseOptions = {
       providers: getProviders(get().useFallbackProvider),
+      failover: getFailoverProvider(),
       scorer: getScorer(),
       thresholds: CONFIDENCE_THRESHOLDS,
       caps: CONFIDENCE_CAPS,
@@ -336,7 +337,12 @@ async function geocodePass(
     await repository.save(updated)
 
     processed += 1
-    const failure = outcome.attempts.find((attempt) => attempt.error !== null)?.error ?? null
+    // Solo se avisa si el registro quedo sin resolver por el fallo: si el
+    // proveedor de emergencia lo recupero, el error ya no es relevante.
+    const failure =
+      outcome.status === 'ERROR'
+        ? (outcome.attempts.find((attempt) => attempt.error !== null)?.error ?? null)
+        : null
 
     set((state) => ({
       records: state.records.map((record) => (record.id === target.id ? updated : record)),
