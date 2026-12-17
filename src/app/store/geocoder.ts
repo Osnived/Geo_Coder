@@ -6,11 +6,12 @@ import {
 } from '@/infrastructure/geocoders/cache'
 import { withCache, type CacheStats } from '@/infrastructure/geocoders/withCache'
 import { withRateLimit } from '@/infrastructure/geocoders/withRateLimit'
+import { withCircuitBreaker } from '@/infrastructure/geocoders/withCircuitBreaker'
 import { withRetry } from '@/infrastructure/geocoders/withRetry'
 import { isIndexedDbAvailable } from '@/infrastructure/storage'
 import { createNominatimProvider } from '@/providers/nominatim/NominatimProvider'
 import { createPhotonProvider } from '@/providers/photon/PhotonProvider'
-import { NOMINATIM_POLICY, PHOTON_POLICY } from '@/shared/config/geocoding'
+import { PHOTON_POLICY } from '@/shared/config/geocoding'
 
 /**
  * Cadena de proveedores de la aplicacion.
@@ -28,6 +29,8 @@ let primary: GeocoderProvider | null = null
 let fallback: GeocoderProvider | null = null
 let cache: GeocodeCache | null = null
 
+const BREAKER_COOLDOWN_MS = 60_000
+
 const stats: CacheStats = { hits: 0, misses: 0 }
 
 export function getCache(): GeocodeCache {
@@ -44,8 +47,12 @@ function decorate(
   maxRetries: number,
   baseDelayMs: number,
 ): GeocoderProvider {
+  // Con proveedor de emergencia no compensa insistir mucho: el interruptor
+  // evita que cada registro del lote repita la espera de un proveedor caido.
   return withCache(
-    withRetry(withRateLimit(provider), { maxRetries, baseDelayMs }),
+    withCircuitBreaker(withRetry(withRateLimit(provider), { maxRetries, baseDelayMs }), {
+      cooldownMs: BREAKER_COOLDOWN_MS,
+    }),
     getCache(),
     stats,
   )
@@ -56,7 +63,7 @@ function decorate(
  * respaldo: cada proveedor extra multiplica las peticiones de un lote.
  */
 export function getProviders(includeFallback = false): readonly GeocoderProvider[] {
-  primary ??= decorate(createNominatimProvider(), NOMINATIM_POLICY.maxRetries, 1000)
+  primary ??= decorate(createNominatimProvider(), 1, 1000)
   if (!includeFallback) return [primary]
 
   fallback ??= decorate(createPhotonProvider(), PHOTON_POLICY.maxRetries, 1000)
