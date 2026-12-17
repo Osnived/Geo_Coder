@@ -211,6 +211,47 @@ describe('geocodeRecord', () => {
     expect(outcome.attempts[0]?.error?.code).toBe('TIMEOUT')
   })
 
+  it('usa el proveedor de emergencia cuando el principal no esta disponible', async () => {
+    const primary = fakeProvider(
+      'nominatim',
+      () => new ProviderError('nominatim', 'NETWORK', 'caido', true),
+    )
+    const failover = fakeProvider('photon', () => [candidate()])
+
+    const outcome = await geocodeRecord(RECORD, {
+      providers: [primary],
+      failover,
+      scorer: fixedScorer(0.9),
+      thresholds: THRESHOLDS,
+      caps: NO_CAPS,
+      ambiguityDelta: NO_AMBIGUITY,
+      now: NOW,
+    })
+
+    expect(outcome.status).toBe('FOUND')
+    expect(outcome.result?.provider).toBe('photon')
+    expect(outcome.attempts[0]?.error?.code).toBe('NETWORK')
+  })
+
+  it('no recurre al proveedor de emergencia si el principal solo no encontro nada', async () => {
+    const primary = fakeProvider('nominatim', () => [])
+    const search = vi.fn(() => Promise.resolve([candidate()]))
+    const failover: GeocoderProvider = { name: 'photon', requestsPerSecond: 10, search }
+
+    const outcome = await geocodeRecord(RECORD, {
+      providers: [primary],
+      failover,
+      scorer: fixedScorer(0.9),
+      thresholds: THRESHOLDS,
+      caps: NO_CAPS,
+      ambiguityDelta: NO_AMBIGUITY,
+      now: NOW,
+    })
+
+    expect(outcome.status).toBe('NOT_FOUND')
+    expect(search).not.toHaveBeenCalled()
+  })
+
   it('marca ERROR solo si todos los intentos fallaron', async () => {
     const provider = fakeProvider(
       'fake',

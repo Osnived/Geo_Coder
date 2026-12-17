@@ -63,6 +63,15 @@ export function getProviders(includeFallback = false): readonly GeocoderProvider
   return [primary, fallback]
 }
 
+/**
+ * Photon como proveedor de emergencia: se usa solo si el principal no esta
+ * disponible, aunque el usuario no haya activado el respaldo normal.
+ */
+export function getFailoverProvider(): GeocoderProvider {
+  fallback ??= decorate(createPhotonProvider(), PHOTON_POLICY.maxRetries, 1000)
+  return fallback
+}
+
 /** Solo para tests: sustituye la cadena de proveedores y la cache. */
 export function setProviders(providers: readonly GeocoderProvider[] | null): void {
   primary = providers?.[0] ?? null

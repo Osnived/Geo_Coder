@@ -97,6 +97,12 @@ export interface GeocodeOutcome {
 
 export interface GeocodeOptions {
   readonly providers: readonly GeocoderProvider[]
+  /**
+   * Proveedor de emergencia. Solo se consulta cuando uno de `providers` no esta
+   * disponible (red, bloqueo, limite o tiempo agotado), no cuando simplemente
+   * no encuentra nada. Si ya figura en `providers`, no se usa dos veces.
+   */
+  readonly failover?: GeocoderProvider
   readonly scorer: CandidateScorer
   readonly thresholds: ConfidenceThresholds
   readonly caps: ConfidenceCaps
@@ -115,6 +121,19 @@ export interface GeocodeOptions {
 }
 
 const DEFAULT_MAX_CANDIDATES = 5
+
+/** Fallos que indican que el proveedor no esta disponible, no que no hay resultados. */
+const UNAVAILABLE_CODES: readonly string[] = ['NETWORK', 'FORBIDDEN', 'RATE_LIMITED', 'TIMEOUT']
+
+function isUnavailable(error: unknown): boolean {
+  return error instanceof ProviderError && UNAVAILABLE_CODES.includes(error.code)
+}
+
+function toAttemptError(error: unknown): { code: string; message: string } {
+  return error instanceof ProviderError
+    ? { code: error.code, message: error.message }
+    : { code: 'UNKNOWN', message: error instanceof Error ? error.message : 'Error' }
+}
 
 interface BestSoFar {
   readonly candidate: GeocodeCandidate
@@ -204,32 +223,58 @@ export async function geocodeRecord(
   let best: BestSoFar | null = null
   let bestPool: GeocodeCandidate[] = []
 
-  for (const provider of options.providers) {
+  // Proveedores que ya fallaron por indisponibilidad en este registro: no se
+  // insiste con ellos en las siguientes consultas.
+  const unavailable = new Set<string>()
+  const failover =
+    options.failover && !options.providers.some((p) => p.name === options.failover?.name)
+      ? options.failover
+      : undefined
+
+  for (const configured of options.providers) {
     for (const query of queries) {
       if (options.signal?.aborted === true) {
         return finish(best, bestPool, attempts, options)
       }
 
-      let raw: ProviderCandidate[] = []
-      try {
-        raw = await provider.search(query, {
-          ...(options.signal ? { signal: options.signal } : {}),
-          limit: maxCandidates,
-        })
-      } catch (error) {
-        attempts.push({
-          provider: provider.name,
-          query,
-          candidateCount: 0,
-          bestConfidence: 0,
-          error:
-            error instanceof ProviderError
-              ? { code: error.code, message: error.message }
-              : { code: 'UNKNOWN', message: error instanceof Error ? error.message : 'Error' },
-        })
-        // Un fallo de una estrategia no invalida las siguientes.
-        continue
+      const searchOptions = {
+        ...(options.signal ? { signal: options.signal } : {}),
+        limit: maxCandidates,
       }
+      let provider = configured
+      let raw: ProviderCandidate[] = []
+      let succeeded = false
+
+      const candidates: GeocoderProvider[] = unavailable.has(configured.name)
+        ? failover
+          ? [failover]
+          : []
+        : failover
+          ? [configured, failover]
+          : [configured]
+
+      for (const current of candidates) {
+        if (options.signal?.aborted ?? false) break
+        try {
+          raw = await current.search(query, searchOptions)
+          provider = current
+          succeeded = true
+          break
+        } catch (error) {
+          attempts.push({
+            provider: current.name,
+            query,
+            candidateCount: 0,
+            bestConfidence: 0,
+            error: toAttemptError(error),
+          })
+          if (!isUnavailable(error)) break
+          // Solo se deja de insistir si hay a donde recurrir.
+          if (failover) unavailable.add(current.name)
+        }
+      }
+      // Un fallo de una estrategia no invalida las siguientes.
+      if (!succeeded) continue
 
       const scored = raw
         .map((candidate) => {

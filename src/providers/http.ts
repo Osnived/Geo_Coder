@@ -92,10 +92,16 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions): Prom
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new ProviderError(options.provider, 'ABORTED', 'Peticion cancelada.')
     }
+    // Un TypeError de fetch ("NetworkError...", "Failed to fetch") no distingue
+    // entre sin conexion, bloqueo CORS o un bloqueador de contenido, asi que se
+    // explican las causas probables en lugar de mostrar el texto crudo.
+    const offline = typeof navigator !== 'undefined' && !navigator.onLine
     throw new ProviderError(
       options.provider,
       'NETWORK',
-      error instanceof Error ? error.message : 'Error de red.',
+      offline
+        ? `Sin conexion a internet: no se pudo contactar con ${options.provider}.`
+        : `No se pudo contactar con ${options.provider}. Puede estar bloqueando las peticiones por exceso de uso, o un bloqueador de anuncios o la red lo impide.`,
       true,
     )
   } finally {
