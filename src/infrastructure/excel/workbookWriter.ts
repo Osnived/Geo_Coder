@@ -33,7 +33,7 @@ export interface SheetToWrite {
 export async function writeWorkbookToBlob(sheets: readonly SheetToWrite[]): Promise<Blob> {
   const ExcelJS = (await import('exceljs')).default
   const workbook = new ExcelJS.Workbook()
-  workbook.creator = 'Geolocator'
+  workbook.creator = 'Geocoder'
   workbook.created = new Date()
 
   for (const { name, sheet, asTable = true } of sheets) {
@@ -72,7 +72,7 @@ export async function writeSheetToBlob(
 }
 
 /** Nombre de archivo con marca temporal, para no sobrescribir exportaciones. */
-export function exportFileName(prefix = 'geolocator', date: Date = new Date()): string {
+export function exportFileName(prefix = 'geocoder', date: Date = new Date()): string {
   const stamp = date.toISOString().slice(0, 19).replace(/[:T]/g, '-')
   return `${prefix}-${stamp}.xlsx`
 }

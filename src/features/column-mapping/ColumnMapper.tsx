@@ -1,12 +1,8 @@
-import {
-  FIELD_LABELS,
-  isNormalizedField,
-  NORMALIZED_FIELDS,
-  type NormalizedField,
-} from '@/domain/models/fields'
+import { isNormalizedField, NORMALIZED_FIELDS, type NormalizedField } from '@/domain/models/fields'
 import { cellToString } from '@/domain/rules/text'
 import type { SheetPreview } from '@/infrastructure/excel'
 import { Badge, Select } from '@/components/ui/primitives'
+import { fieldLabel } from '@/features/column-mapping/fieldLabels'
 
 /**
  * Mapeo de columnas del archivo a campos normalizados.
@@ -40,8 +36,8 @@ export function ColumnMapper({
   const mapped = new Set(mapping.filter((field): field is NormalizedField => field !== null))
 
   return (
-    <div className="border-border-subtle overflow-hidden rounded-md border">
-      <table className="w-full border-collapse text-sm">
+    <div className="border-border-subtle overflow-x-auto rounded-lg border">
+      <table className="w-full min-w-[36rem] border-collapse text-sm">
         <thead>
           <tr className="bg-surface-sunken text-ink-muted text-xs">
             <th className="px-3 py-2 text-left font-medium">Columna del archivo</th>
@@ -59,7 +55,7 @@ export function ColumnMapper({
               <tr key={columnIndex} className="border-border-subtle border-t align-middle">
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-medium">
+                    <span className="text-ink font-medium">
                       {header || <span className="text-ink-muted italic">(sin encabezado)</span>}
                     </span>
                     {emptyColumns.has(columnIndex) ? (
@@ -70,7 +66,7 @@ export function ColumnMapper({
                     {displacedBy !== undefined ? (
                       <Badge
                         tone="neutral"
-                        title={`Otra columna (${preview.headers[displacedBy] ?? ''}) coincidia mejor con el mismo campo`}
+                        title={`Otra columna (${preview.headers[displacedBy] ?? ''}) coincidía mejor con el mismo campo`}
                       >
                         duplicada
                       </Badge>
@@ -97,7 +93,7 @@ export function ColumnMapper({
                         // Un campo solo puede venir de una columna a la vez.
                         disabled={option !== field && mapped.has(option)}
                       >
-                        {FIELD_LABELS[option]}
+                        {fieldLabel(option)}
                       </option>
                     ))}
                   </Select>

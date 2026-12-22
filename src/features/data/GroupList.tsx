@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 
 import { useNavigation } from '@/app/navigationContext'
 import { useAppStore } from '@/app/store'
-import { Button, EmptyState } from '@/components/ui/primitives'
+import { Icon, type IconName } from '@/components/ui/icons'
+import { EmptyState } from '@/components/ui/primitives'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import {
   batchTypeLabel,
@@ -18,8 +19,8 @@ import { cx } from '@/shared/cx'
  * Grupos de registros ingresados: de donde y cuando entro cada conjunto.
  *
  * Es la respuesta a "que he metido hasta ahora". Vive dentro de la vista Datos,
- * justo debajo del formulario de entrada, para que lo que se acaba de cargar
- * aparezca sin cambiar de pantalla.
+ * debajo de la tarjeta de carga, para que lo que se acaba de cargar aparezca
+ * sin cambiar de pantalla.
  */
 
 /** Reparto de estados de un grupo, para saber que le falta sin abrir la tabla. */
@@ -53,14 +54,17 @@ function headlineStatus(progress: Progress): RecordStatus {
   return 'FOUND'
 }
 
-/** Icono por origen. Se dice con palabras en la tarjeta, asi que es solo decorativo. */
-const GROUP_ICONS: Record<RecordSource, string> = {
-  excel: '📄',
-  osm: '📍',
-  manual: '✎',
+/** Icono por origen. Se dice con palabras en la tabla, asi que es decorativo. */
+const GROUP_ICONS: Record<RecordSource, IconName> = {
+  excel: 'file',
+  osm: 'pin',
+  manual: 'sparkles',
 }
 
-function GroupCard({
+const ACTION_BUTTON =
+  'shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45'
+
+function GroupRow({
   title,
   typeLabel,
   icon,
@@ -68,76 +72,97 @@ function GroupCard({
   progress,
   isActiveManual,
   onOpen,
+  onProcess,
   onDelete,
 }: {
   title: string
   typeLabel: string
-  /** Icono decorativo del tipo de origen. */
-  icon: string
+  icon: IconName
   createdAt: string
   progress: Progress
   isActiveManual: boolean
   onOpen: () => void
+  onProcess: () => void
   onDelete: () => void
 }) {
   const stamp = formatTimestamp(createdAt)
+  const status = headlineStatus(progress)
+  const canProcess = progress.pending > 0
 
   return (
-    <li
-      className={cx(
-        'border-border-subtle bg-surface flex flex-col gap-2 rounded-md border px-3 py-2.5',
-        isActiveManual && 'border-accent/60',
-      )}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-medium">
-            {/* Decorativo: el tipo se dice con palabras justo debajo. */}
-            <span aria-hidden="true" className="text-ink-muted">
-              {icon}
-            </span>
-            <span className="truncate" title={title}>
+    <tr className="border-border-subtle hover:bg-surface-muted border-t transition-colors">
+      <th scope="row" className="px-3 py-3 text-left font-medium">
+        <span className="flex min-w-0 items-start gap-2">
+          {/* Decorativo: el origen se dice con palabras en su columna. */}
+          <Icon name={icon} size={16} className="text-ink-muted mt-0.5 shrink-0" />
+          <span className="min-w-0">
+            <span
+              className="text-ink block max-w-[18rem] truncate text-sm font-medium"
+              title={title}
+            >
               {title}
             </span>
-          </p>
-          <p className="text-ink-muted mt-0.5 text-xs">
-            {typeLabel} · {progress.total} registro(s)
-            {stamp === '' ? '' : ` · ${stamp}`}
-            {isActiveManual ? ' · grupo abierto' : ''}
-          </p>
-        </div>
-
-        <StatusBadge status={headlineStatus(progress)} />
-      </div>
-
-      <div className="text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        <span>
-          <span aria-hidden="true">✓</span> {progress.resolved} resueltos
+            {isActiveManual ? (
+              <span className="text-accent mt-0.5 block text-xs font-medium">Grupo abierto</span>
+            ) : null}
+          </span>
         </span>
-        {progress.review > 0 ? (
-          <span>
-            <span aria-hidden="true">⚠</span> {progress.review} por revisar
-          </span>
-        ) : null}
-        {progress.failed > 0 ? (
-          <span>
-            <span aria-hidden="true">✕</span> {progress.failed} sin resultado
-          </span>
-        ) : null}
-        {progress.pending > 0 ? (
-          <span>
-            <span aria-hidden="true">○</span> {progress.pending} sin procesar
-          </span>
-        ) : null}
-      </div>
+      </th>
 
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={onOpen}>Ver registros</Button>
-        <Button variant="ghost" onClick={onDelete} title="Borra el grupo y todos sus registros">
-          Borrar grupo
-        </Button>
-      </div>
-    </li>
+      <td className="text-ink-muted px-3 py-3 text-sm whitespace-nowrap">{typeLabel}</td>
+
+      <td className="text-ink px-3 py-3 text-sm tabular-nums">{progress.total}</td>
+
+      <td className="text-ink-muted px-3 py-3 text-xs whitespace-nowrap tabular-nums">
+        {stamp === '' ? '—' : stamp}
+      </td>
+
+      <td className="px-3 py-3">
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge status={status} />
+          <span className="text-ink-muted text-[11px] tabular-nums whitespace-nowrap">
+            <span aria-hidden="true">✓</span> {progress.resolved}{' '}
+            <span className="sr-only">resueltos,</span>
+            <span aria-hidden="true"> ⚠</span> {progress.review}{' '}
+            <span className="sr-only">por revisar,</span>
+            <span aria-hidden="true"> ✕</span> {progress.failed}{' '}
+            <span className="sr-only">sin resultado,</span>
+            <span aria-hidden="true"> ○</span> {progress.pending}{' '}
+            <span className="sr-only">sin procesar</span>
+          </span>
+        </div>
+      </td>
+
+      <td className="px-3 py-3">
+        <div className="flex flex-col items-end gap-1.5 min-[1350px]:flex-row min-[1350px]:flex-wrap min-[1350px]:items-center min-[1350px]:justify-end">
+          <button
+            type="button"
+            onClick={onOpen}
+            className={cx(ACTION_BUTTON, 'text-accent hover:bg-accent-soft')}
+          >
+            Ver registros
+          </button>
+          {canProcess ? (
+            <button
+              type="button"
+              onClick={onProcess}
+              className={cx(ACTION_BUTTON, 'text-accent hover:bg-accent-soft')}
+              title="Abrir Procesamiento para geocodificar los pendientes"
+            >
+              Procesar
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onDelete}
+            className={cx(ACTION_BUTTON, 'text-ink-muted hover:bg-danger-soft hover:text-danger')}
+            title="Borra el grupo y todos sus registros"
+          >
+            Borrar grupo
+          </button>
+        </div>
+      </td>
+    </tr>
   )
 }
 
@@ -171,33 +196,71 @@ export function GroupList() {
   if (groups.length === 0) {
     return (
       <EmptyState
-        title="Todavia no hay registros"
-        hint="Carga un Excel o escribe uno a mano. Cada carga forma su propio grupo."
+        title="Todavía no hay registros"
+        hint="Sube un archivo o escribe uno a mano. Cada carga forma su propio grupo."
       />
     )
   }
 
   return (
-    <ul className="flex flex-col gap-2">
-      {groups.map(({ batch, progress }) => (
-        <GroupCard
-          key={batch.id}
-          title={describeBatch(batch)}
-          typeLabel={batchTypeLabel(batch)}
-          icon={GROUP_ICONS[batch.source]}
-          createdAt={batch.createdAt}
-          progress={progress}
-          isActiveManual={batch.id === activeManualBatchId}
-          onOpen={() => {
-            // La tabla se abre ya filtrada por este grupo: es lo que se pidio.
-            setFilters({ batchId: batch.id, text: '', status: 'all', source: 'all' })
-            go('records')
-          }}
-          onDelete={() => {
-            void deleteBatch(batch.id)
-          }}
-        />
-      ))}
-    </ul>
+    <div className="border-border-subtle overflow-x-auto rounded-lg border">
+      <table className="w-full min-w-[52rem] table-fixed border-collapse text-left lg:min-w-[46rem]">
+        <caption className="sr-only">Grupos cargados</caption>
+        <colgroup>
+          <col />
+          <col className="w-[8.5rem]" />
+          <col className="w-14" />
+          <col className="w-36" />
+          <col className="w-[10.5rem]" />
+          <col className="w-[8.5rem] min-[1350px]:w-[21rem]" />
+        </colgroup>
+        <thead>
+          <tr className="bg-surface-sunken text-ink-muted text-xs">
+            <th scope="col" className="px-3 py-2 font-medium">
+              Nombre del grupo
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Origen
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Locales
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Fecha
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Estado
+            </th>
+            <th scope="col" className="px-3 py-2 text-right font-medium">
+              Acción
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map(({ batch, progress }) => (
+            <GroupRow
+              key={batch.id}
+              title={describeBatch(batch)}
+              typeLabel={batchTypeLabel(batch)}
+              icon={GROUP_ICONS[batch.source]}
+              createdAt={batch.createdAt}
+              progress={progress}
+              isActiveManual={batch.id === activeManualBatchId}
+              onOpen={() => {
+                // La tabla se abre ya filtrada por este grupo: es lo que se pidio.
+                setFilters({ batchId: batch.id, text: '', status: 'all', source: 'all' })
+                go('records')
+              }}
+              onProcess={() => {
+                go('search')
+              }}
+              onDelete={() => {
+                void deleteBatch(batch.id)
+              }}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

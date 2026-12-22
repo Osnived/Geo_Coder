@@ -1,29 +1,40 @@
 import { useMemo, useState } from 'react'
 
-import { Button, Callout, Field, Section, Select } from '@/components/ui/primitives'
-import { FIELD_LABELS } from '@/domain/models/fields'
 import { useAppStore } from '@/app/store'
+import { Icon } from '@/components/ui/icons'
+import { Button, Callout, Field, Select } from '@/components/ui/primitives'
 import { ColumnMapper } from '@/features/column-mapping/ColumnMapper'
+import { fieldLabel } from '@/features/column-mapping/fieldLabels'
 
 import type { SheetPreview } from '@/infrastructure/excel'
 
 import { analyzeDefaultableFields } from './defaultableFields'
+import { CollapsibleSection } from './CollapsibleSection'
 import { DefaultValueFields } from './DefaultValueFields'
 import { FileDropzone } from './FileDropzone'
-import { TemplateButton } from './TemplateButton'
 import { PreviewTable } from './PreviewTable'
+import { TemplateButton } from './TemplateButton'
 
 /**
  * Flujo de importacion: archivo -> hoja -> encabezados -> mapeo.
  *
- * Se monta dentro de la pestana "Carga masiva" de la vista Datos, asi que no
- * lleva tarjeta propia: cada paso es una seccion del mismo panel.
+ * Vive dentro de la pestana "Subir archivo" de la vista Datos. La zona de
+ * carga es lo primero y lo unico con accion principal; los pasos posteriores se
+ * pliegan en secciones para no convertir el archivo en un formulario eterno,
+ * pero todo sigue a un clic.
  */
+
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many
+}
 
 function previewDescription(preview: SheetPreview): string {
   const skipped = preview.totalDataRows - preview.nonBlankDataRows
-  const base = `${String(preview.totalDataRows)} fila(s) de datos, se muestran las primeras ${String(preview.sampleRows.length)}.`
-  return skipped > 0 ? `${base} ${String(skipped)} fila(s) en blanco no generaran registro.` : base
+  const shown = preview.sampleRows.length
+  const base = `${String(preview.totalDataRows)} ${plural(preview.totalDataRows, 'fila', 'filas')} de datos; se ${shown === 1 ? 'muestra' : 'muestran'} las primeras ${String(shown)}.`
+  return skipped > 0
+    ? `${base} ${String(skipped)} ${plural(skipped, 'fila', 'filas')} en blanco no ${skipped === 1 ? 'generará' : 'generarán'} registro.`
+    : base
 }
 
 export function ImportPanel() {
@@ -67,33 +78,9 @@ export function ImportPanel() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <Section
-        title="1. Archivo"
-        description="Cada archivo que cargues forma su propio grupo de registros."
-        actions={
-          <>
-            <TemplateButton />
-            {fileName ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  clearImport()
-                  setLastImported(null)
-                }}
-              >
-                Quitar archivo
-              </Button>
-            ) : null}
-          </>
-        }
-      >
-        {fileName ? (
-          <p className="text-sm">
-            <span className="font-medium">{fileName}</span>
-            <span className="text-ink-muted"> · {sheets.length} hoja(s)</span>
-          </p>
-        ) : (
+    <div className="flex flex-col gap-4">
+      {!fileName ? (
+        <>
           <FileDropzone
             isLoading={isLoadingFile}
             onFile={(file) => {
@@ -101,29 +88,66 @@ export function ImportPanel() {
               void openFile(file)
             }}
           />
-        )}
 
-        {importError ? <Callout tone="danger">{importError}</Callout> : null}
+          {importError ? <Callout tone="danger">{importError}</Callout> : null}
 
-        {!fileName ? (
-          <p className="text-ink-muted text-xs">
-            ¿No sabes como estructurar el archivo? Descarga la plantilla: trae los encabezados que
-            la aplicacion reconoce sola, filas de ejemplo y una hoja con instrucciones.
-          </p>
-        ) : null}
+          {lastImported !== null && lastImported > 0 ? (
+            <Callout tone="ok">
+              {lastImported} {plural(lastImported, 'registro cargado', 'registros cargados')}. Ya{' '}
+              {lastImported === 1 ? 'está' : 'están'} en la lista de grupos.
+            </Callout>
+          ) : null}
 
-        {lastImported !== null && lastImported > 0 ? (
-          <Callout tone="ok">
-            {lastImported} registro(s) cargados. Ya estan en el grupo de la derecha.
-          </Callout>
-        ) : null}
-      </Section>
+          <div className="border-border-subtle bg-surface-muted flex flex-col gap-3 rounded-lg border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-ink-muted max-w-2xl text-xs">
+              ¿No sabes cómo estructurar el archivo? La plantilla trae los encabezados que la
+              aplicación reconoce sola, filas de ejemplo y una hoja con instrucciones.
+            </p>
+            <TemplateButton />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="border-border-subtle bg-surface-muted flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <Icon name="file" size={18} className="text-accent shrink-0" />
+              <div className="min-w-0">
+                <p className="text-ink truncate text-sm font-medium" title={fileName}>
+                  {fileName}
+                </p>
+                <p className="text-ink-muted text-xs">
+                  {sheets.length} {plural(sheets.length, 'hoja', 'hojas')}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <TemplateButton />
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  clearImport()
+                  setLastImported(null)
+                  setAiApplied(null)
+                }}
+              >
+                Quitar archivo
+              </Button>
+            </div>
+          </div>
+
+          {importError ? <Callout tone="danger">{importError}</Callout> : null}
+        </>
+      )}
 
       {sheets.length > 0 ? (
-        <Section
-          title="2. Hoja"
-          description="Elige la hoja y confirma cual fila trae los encabezados."
+        <CollapsibleSection
+          title="1. Hoja"
+          summary={selectedSheet ? `Hoja seleccionada: ${selectedSheet}` : 'Falta elegir la hoja'}
+          defaultOpen={selectedSheet === null}
         >
+          <p className="text-ink-muted text-xs">
+            Elige la hoja y confirma cuál fila trae los encabezados.
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Hoja">
               <Select
@@ -139,7 +163,7 @@ export function ImportPanel() {
                   <option key={sheet.name} value={sheet.name} disabled={sheet.isEmpty}>
                     {sheet.name}
                     {sheet.isEmpty
-                      ? ' (vacia)'
+                      ? ' (vacía)'
                       : ` — ${String(sheet.rowCount)} filas, ${String(sheet.columnCount)} columnas`}
                   </option>
                 ))}
@@ -149,7 +173,7 @@ export function ImportPanel() {
             {preview ? (
               <Field
                 label="Fila de encabezados"
-                hint="Se detecta automaticamente. Cambiala si el archivo tiene titulos arriba."
+                hint="Se detecta automáticamente. Cámbiala si el archivo tiene títulos arriba."
               >
                 <input
                   type="number"
@@ -159,23 +183,29 @@ export function ImportPanel() {
                     const value = Number(event.target.value)
                     if (Number.isInteger(value) && value >= 1) setHeaderRow(value)
                   }}
-                  className="border-border-subtle bg-surface text-ink w-full rounded-md border px-2.5 py-1.5 text-sm tabular-nums"
+                  className="border-border-strong bg-surface text-ink focus:border-accent w-full rounded-lg border px-3 py-2 text-sm tabular-nums transition-colors"
                 />
               </Field>
             ) : null}
           </div>
-        </Section>
+        </CollapsibleSection>
       ) : null}
 
       {preview ? (
         <>
-          <Section title="3. Vista previa" description={previewDescription(preview)}>
+          <CollapsibleSection
+            title="2. Vista previa"
+            summary={previewDescription(preview)}
+            defaultOpen={false}
+          >
             <PreviewTable preview={preview} />
-          </Section>
+          </CollapsibleSection>
 
-          <Section
-            title="4. Mapeo de columnas"
-            description="La deteccion automatica es una sugerencia: revisa y corrige lo que haga falta."
+          <CollapsibleSection
+            title="3. Mapeo de columnas"
+            summary={`${mappedCount} de ${mapping.length} ${plural(mapping.length, 'columna mapeada', 'columnas mapeadas')}`}
+            description="La detección automática es una sugerencia: revisa y corrige lo que haga falta."
+            defaultOpen
             actions={
               <>
                 {ai.enabled ? (
@@ -186,7 +216,8 @@ export function ImportPanel() {
                     }}
                     title="Pregunta al asistente solo por las columnas sin reconocer"
                   >
-                    {aiBusy ? 'Consultando...' : 'Ayuda de IA'}
+                    <Icon name="sparkles" size={16} />
+                    {aiBusy ? 'Consultando…' : 'Ayuda de IA'}
                   </Button>
                 ) : null}
                 <Button variant="ghost" onClick={resetMappingToSuggestion}>
@@ -205,14 +236,14 @@ export function ImportPanel() {
             {aiApplied !== null ? (
               <Callout tone={aiApplied > 0 ? 'accent' : 'warn'}>
                 {aiApplied > 0
-                  ? `El asistente resolvio ${String(aiApplied)} columna(s). Revisalas: siguen siendo sugerencias.`
+                  ? `El asistente resolvió ${String(aiApplied)} ${plural(aiApplied, 'columna', 'columnas')}. Revísalas: siguen siendo sugerencias.`
                   : 'El asistente no pudo resolver ninguna columna.'}
               </Callout>
             ) : null}
 
             {mappedCount === 0 ? (
               <Callout tone="warn">
-                No hay ninguna columna mapeada. Los registros se importarian vacios.
+                No hay ninguna columna mapeada. Los registros se importarían vacíos.
               </Callout>
             ) : null}
 
@@ -222,20 +253,21 @@ export function ImportPanel() {
               recordCount={preview.nonBlankDataRows}
               onChange={setImportDefault}
             />
+          </CollapsibleSection>
 
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-ink-muted text-xs">
-                {mappedCount} de {mapping.length} columnas mapeadas a:{' '}
-                {mapping
-                  .filter((field) => field !== null)
-                  .map((field) => FIELD_LABELS[field])
-                  .join(', ') || '—'}
-              </p>
-              <Button variant="primary" onClick={() => void handleConfirm()}>
-                Agregar {preview.nonBlankDataRows} registro(s)
-              </Button>
-            </div>
-          </Section>
+          <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+            <p className="text-ink-muted text-xs">
+              {mappedCount} de {mapping.length} columnas mapeadas a:{' '}
+              {mapping
+                .filter((field) => field !== null)
+                .map((field) => fieldLabel(field))
+                .join(', ') || '—'}
+            </p>
+            <Button variant="primary" onClick={() => void handleConfirm()}>
+              Agregar {String(preview.nonBlankDataRows)}{' '}
+              {plural(preview.nonBlankDataRows, 'registro', 'registros')}
+            </Button>
+          </div>
         </>
       ) : null}
     </div>

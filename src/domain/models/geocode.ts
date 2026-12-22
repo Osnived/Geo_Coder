@@ -59,7 +59,14 @@ export interface GeocodeAttempt {
   readonly query: GeocodeQuery
   readonly candidateCount: number
   readonly bestConfidence: number
-  readonly error: { readonly code: string; readonly message: string } | null
+  readonly error: {
+    readonly code: string
+    readonly message: string
+    /** Codigo estable para mostrar y agrupar, p. ej. NOM-429. */
+    readonly reference?: string
+    readonly provider?: string
+    readonly detail?: string
+  } | null
 }
 
 /** Resultado aceptado para un registro. Separado conceptualmente de la entrada. */

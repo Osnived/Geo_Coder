@@ -1,5 +1,5 @@
 import { emptyFields, type NormalizedFields } from './fields'
-import type { GeocodeResult } from './geocode'
+import type { GeocodeAttempt, GeocodeResult } from './geocode'
 import type { RecordStatus } from './status'
 
 /**
@@ -40,6 +40,11 @@ export interface EstablishmentRecord {
   readonly original: Readonly<Record<string, unknown>>
   readonly status: RecordStatus
   readonly result: GeocodeResult | null
+  /**
+   * Intentos de la ultima busqueda, se conserve o no un resultado. Permite
+   * explicar y agrupar los fallos de registros que quedaron sin coordenadas.
+   */
+  readonly attempts?: readonly GeocodeAttempt[]
   /**
    * Resultados que una persona rechazo explicitamente. Se conservan para no
    * volver a proponerlos y para poder explicar la decision.

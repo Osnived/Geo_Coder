@@ -37,9 +37,21 @@ export function estimateRemainingMs(input: {
   return Math.round((total - processed) * msPerRecord)
 }
 
-/** Registros por minuto del ritmo observado. `null` sin datos suficientes. */
+/**
+ * Ventana minima para dar una cifra de ritmo.
+ *
+ * Una vuelta que sale de la cache puede terminar en milisegundos: dividir lo
+ * procesado entre ese instante da cifras enormes (p. ej. 12000 registros/min)
+ * que no describen el trabajo real. Por debajo de este umbral no se informa.
+ */
+export const MIN_RATE_WINDOW_MS = 2_000
+
+/**
+ * Registros por minuto del ritmo observado. `null` sin datos suficientes o si
+ * la vuelta duro menos de `MIN_RATE_WINDOW_MS`.
+ */
 export function recordsPerMinute(processed: number, elapsedMs: number): number | null {
-  if (processed === 0 || elapsedMs <= 0) return null
+  if (processed === 0 || elapsedMs <= 0 || elapsedMs < MIN_RATE_WINDOW_MS) return null
   return Math.round((processed / elapsedMs) * 60_000 * 10) / 10
 }
 

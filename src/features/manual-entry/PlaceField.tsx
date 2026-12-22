@@ -59,7 +59,7 @@ export function PlaceField({
 
   const resolvedHint =
     country === null
-      ? 'Fija un pais en la barra lateral para recibir sugerencias.'
+      ? 'Fija un país en la barra lateral para recibir sugerencias.'
       : (hint ?? undefined)
 
   return (

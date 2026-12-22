@@ -17,7 +17,7 @@ export const STATUS_LABELS: Record<RecordStatus, string> = {
   SEARCHING: 'Buscando',
   FOUND: 'Encontrado',
   LOW_CONFIDENCE: 'Confianza baja',
-  NEEDS_REVIEW: 'Requiere revision',
+  NEEDS_REVIEW: 'Requiere revisión',
   NOT_FOUND: 'No encontrado',
   ERROR: 'Error',
   MANUALLY_VERIFIED: 'Verificado manualmente',

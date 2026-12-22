@@ -6,6 +6,7 @@ import type { RecordStatus } from '@/domain/models/status'
 import type { FieldDefaults } from '@/domain/services/recordNormalizer'
 import type { DiscoveredPlace, DiscoveryQuery } from '@/domain/services/placeDiscovery'
 import type { RetrySettings } from '@/domain/services/retryPolicy'
+import type { ServiceLimits } from '@/domain/services/serviceAvailability'
 import type { LoadedWorkbook, SheetPreview, SheetSummary } from '@/infrastructure/excel'
 
 import type { AiSettings } from './assistant'
@@ -19,11 +20,15 @@ export interface SettingsSlice {
   useFallbackProvider: boolean
   /** Porcentaje minimo de exito y reintentos maximos de la geocodificacion. */
   retry: RetrySettings
+  /** Limites diarios de referencia de la app por servicio externo. */
+  serviceLimits: ServiceLimits
   setCountry: (country: Country | null) => void
   setRequireCountry: (value: boolean) => void
   setUseFallbackProvider: (value: boolean) => void
   /** Los valores se acotan a su rango valido antes de guardarse. */
   setRetrySettings: (settings: Partial<RetrySettings>) => void
+  /** Actualiza los limites diarios de referencia de la app. */
+  setServiceLimits: (limits: Partial<ServiceLimits>) => void
 }
 
 export interface ImportSlice {

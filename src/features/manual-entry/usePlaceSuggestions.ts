@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { getPlacesProvider } from '@/app/store'
+import { getPlacesProvider, reportProviderError } from '@/app/store'
 import type { Country } from '@/domain/models/country'
 import type { PlaceKind, PlaceSuggestion } from '@/domain/services/placeProvider'
 import { isQueryWorthSending, refineSuggestions } from '@/domain/services/placeSuggestions'
@@ -88,6 +88,7 @@ export function usePlaceSuggestions(input: {
         })
         .catch((cause: unknown) => {
           if (cancelled || controller.signal.aborted) return
+          reportProviderError(cause)
           setState({
             suggestions: [],
             isLoading: false,

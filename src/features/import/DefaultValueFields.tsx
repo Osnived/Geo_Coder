@@ -1,5 +1,5 @@
 import { Callout, Field, TextInput } from '@/components/ui/primitives'
-import { FIELD_LABELS } from '@/domain/models/fields'
+import { fieldLabel } from '@/features/column-mapping/fieldLabels'
 import type { FieldDefaults } from '@/domain/services/recordNormalizer'
 
 import type { DefaultableFieldStatus } from './defaultableFields'
@@ -34,9 +34,9 @@ export function DefaultValueFields({
   const filled = statuses.filter((status) => (defaults[status.field] ?? '').trim() !== '')
 
   return (
-    <div className="border-border-subtle bg-surface-muted flex flex-col gap-3 rounded-md border px-3 py-3">
+    <div className="border-border-subtle bg-surface flex flex-col gap-3 rounded-lg border px-3 py-3">
       <div>
-        <h4 className="text-sm font-semibold">Completar datos que faltan</h4>
+        <h4 className="text-ink text-sm font-semibold">Completar datos que faltan</h4>
         {/*
           La frase es deliberadamente neutra: en un mismo archivo puede haber un
           campo sin columna y otro con columna a medias. Lo preciso lo dice la
@@ -44,7 +44,7 @@ export function DefaultValueFields({
         */}
         <p className="text-ink-muted mt-0.5 text-xs">
           Estos datos faltan en todo el archivo o en algunas filas. Puedes escribir el valor una vez
-          y se usara para toda la carga.
+          y se usará para toda la carga.
         </p>
       </div>
 
@@ -52,11 +52,11 @@ export function DefaultValueFields({
         {statuses.map((status) => (
           <Field
             key={status.field}
-            label={FIELD_LABELS[status.field]}
+            label={fieldLabel(status.field)}
             hint={
               status.isMapped
-                ? `Hay una columna asignada, pero ${String(status.blankInSample)} de las ${String(status.sampleSize)} filas de la muestra la traen vacia.`
-                : 'Ninguna columna del archivo esta asignada a este campo.'
+                ? `Hay una columna asignada, pero ${String(status.blankInSample)} de las ${String(status.sampleSize)} filas de la muestra la traen vacía.`
+                : 'Ninguna columna del archivo está asignada a este campo.'
             }
           >
             <TextInput
@@ -75,9 +75,18 @@ export function DefaultValueFields({
       */}
       {filled.length > 0 ? (
         <Callout tone="warn">
-          Se aplicara a los <strong>{recordCount}</strong> registro(s) de esta carga que no traigan
-          el dato. Los que si lo traigan se quedan como estan, y las columnas originales del archivo
-          no se modifican.
+          Se aplicará a{' '}
+          {recordCount === 1 ? (
+            <>
+              el <strong>1</strong> registro
+            </>
+          ) : (
+            <>
+              los <strong>{recordCount}</strong> registros
+            </>
+          )}{' '}
+          de esta carga que no traigan el dato. Los que sí lo traigan se quedan como están, y las
+          columnas originales del archivo no se modifican.
         </Callout>
       ) : null}
     </div>

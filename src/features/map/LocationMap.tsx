@@ -1,6 +1,14 @@
 import L from 'leaflet'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import {
+  MapContainer,
+  Marker,
+  Popup,
+  TileLayer,
+  ZoomControl,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet'
 
 import 'leaflet/dist/leaflet.css'
 
@@ -22,6 +30,8 @@ export interface MapPoint {
   readonly selected: boolean
   /** Segunda linea del globo informativo. */
   readonly detail?: string
+  /** Numero o simbolo corto dentro del pin. Sin esto, el pin lleva un punto. */
+  readonly badge?: string
 }
 
 /**
@@ -53,16 +63,41 @@ const ARRIVAL_TOLERANCE_M = 5
 /** Por debajo de esto el contenedor no tiene tamano util para encuadrar. */
 const MIN_USABLE_PX = 50
 
-function pinIcon(selected: boolean): L.DivIcon {
-  const fill = selected ? 'var(--color-accent, #2563eb)' : 'var(--color-warn, #b45309)'
-  const size: [number, number] = selected ? [30, 40] : [22, 30]
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    switch (character) {
+      case '&':
+        return '&amp;'
+      case '<':
+        return '&lt;'
+      case '>':
+        return '&gt;'
+      case '"':
+        return '&quot;'
+      default:
+        return '&#39;'
+    }
+  })
+}
+
+function pinIcon(selected: boolean, badge?: string): L.DivIcon {
+  const fill = selected ? 'var(--color-accent, #0f766e)' : 'var(--color-warn, #b45309)'
+  const size: [number, number] = selected ? [30, 40] : [24, 32]
+
+  const center =
+    badge === undefined
+      ? '<circle cx="12" cy="12" r="4.5" fill="white"/>'
+      : `<circle cx="12" cy="12" r="7" fill="white"/>
+         <text x="12" y="${badge.length > 1 ? '15' : '15.6'}" text-anchor="middle"
+           font-family="system-ui, sans-serif" font-weight="700"
+           font-size="${badge.length > 1 ? '8' : '10'}" fill="${fill}">${escapeHtml(badge)}</text>`
 
   return L.divIcon({
     className: '',
     html: `<svg width="${String(size[0])}" height="${String(size[1])}" viewBox="0 0 24 32" xmlns="http://www.w3.org/2000/svg">
       <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12z"
         fill="${fill}" stroke="white" stroke-width="2"/>
-      <circle cx="12" cy="12" r="4.5" fill="white"/>
+      ${center}
     </svg>`,
     iconSize: size,
     iconAnchor: [size[0] / 2, size[1]],
@@ -150,7 +185,7 @@ function ClusteredMarkers({
             <Marker
               key={single.id}
               position={[single.latitude, single.longitude]}
-              icon={pinIcon(single.selected)}
+              icon={pinIcon(single.selected, single.badge)}
               zIndexOffset={single.selected ? 1000 : 0}
               title={single.label}
               eventHandlers={
@@ -361,9 +396,11 @@ export function LocationMap({
       center={[center.latitude, center.longitude]}
       zoom={zoom}
       scrollWheelZoom
+      zoomControl={false}
       className={`border-border-subtle w-full rounded-md border ${fill ? 'min-h-0 flex-1' : heightClass}`}
     >
       <TileLayer url={OSM_TILES} attribution={OSM_ATTRIBUTION} maxZoom={19} />
+      <ZoomControl position="topright" />
 
       <InvalidateOnResize
         onFirstRealSize={
@@ -392,7 +429,7 @@ export function LocationMap({
           <Marker
             key={point.id}
             position={[point.latitude, point.longitude]}
-            icon={pinIcon(point.selected)}
+            icon={pinIcon(point.selected, point.badge)}
             // Los seleccionados se dibujan encima del resto.
             zIndexOffset={point.selected ? 1000 : 0}
             title={point.label}

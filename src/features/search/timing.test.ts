@@ -4,6 +4,7 @@ import {
   estimateRemainingMs,
   formatApprox,
   formatClock,
+  MIN_RATE_WINDOW_MS,
   MIN_SAMPLES_FOR_ESTIMATE,
   recordsPerMinute,
 } from './timing'
@@ -107,5 +108,27 @@ describe('recordsPerMinute', () => {
   it('sin datos devuelve null en lugar de cero', () => {
     expect(recordsPerMinute(0, 10_000)).toBeNull()
     expect(recordsPerMinute(5, 0)).toBeNull()
+  })
+
+  /**
+   * Una vuelta que sale de la cache puede durar milisegundos y disparar el
+   * ritmo a cifras irreales. Por debajo del umbral no se informa.
+   */
+  it('no informa de ritmo si la vuelta dura menos de 2 s', () => {
+    expect(MIN_RATE_WINDOW_MS).toBe(2_000)
+    expect(recordsPerMinute(10, 1_999)).toBeNull()
+    expect(recordsPerMinute(10, 1_000)).toBeNull()
+    expect(recordsPerMinute(1, 500)).toBeNull()
+    expect(recordsPerMinute(400, 1_999)).toBeNull()
+  })
+
+  it('en el umbral exacto ya calcula el ritmo', () => {
+    expect(recordsPerMinute(1, 2_000)).toBe(30)
+    expect(recordsPerMinute(10, 2_000)).toBe(300)
+  })
+
+  it('casos largos siguen calculando el mismo ritmo', () => {
+    expect(recordsPerMinute(20, 30_000)).toBe(40)
+    expect(recordsPerMinute(0, 1_999)).toBeNull()
   })
 })

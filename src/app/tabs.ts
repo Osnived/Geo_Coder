@@ -1,13 +1,20 @@
 /**
  * Secciones de la aplicacion, en el orden en que aparecen en la barra lateral.
  *
- * La navegacion sigue el flujo de trabajo real —datos, procesamiento, revision,
- * exportacion— y no la estructura interna del codigo. Antes habia una seccion
- * por pantalla (importar, entrada manual, registros...), lo que obligaba a
- * saltar entre tres sitios para meter datos.
+ * La navegacion sigue el flujo de trabajo real —metricas, datos, procesamiento,
+ * revision, exportacion— y no la estructura interna del codigo.
  */
 
-export type Tab = 'data' | 'search' | 'review' | 'mapa' | 'export' | 'settings' | 'records'
+export type Tab =
+  | 'metrics'
+  | 'quick'
+  | 'data'
+  | 'search'
+  | 'review'
+  | 'mapa'
+  | 'export'
+  | 'settings'
+  | 'records'
 
 export interface TabEntry {
   readonly id: Tab
@@ -19,6 +26,18 @@ export interface TabEntry {
 }
 
 export const TABS: readonly TabEntry[] = [
+  {
+    id: 'metrics',
+    label: 'Métricas',
+    group: 'Flujo',
+    hint: 'Resumen general de los locales cargados',
+  },
+  {
+    id: 'quick',
+    label: 'Buscar',
+    group: 'Flujo',
+    hint: 'Buscar una cadena o un local sin cargar archivos',
+  },
   { id: 'data', label: 'Datos', group: 'Flujo', hint: 'Cargar un Excel o escribir registros' },
   {
     id: 'search',
@@ -26,18 +45,17 @@ export const TABS: readonly TabEntry[] = [
     group: 'Flujo',
     hint: 'Geocodificar y reintentar lo que falle',
   },
-  { id: 'review', label: 'Revision', group: 'Flujo', hint: 'Comprobar y corregir resultados' },
+  { id: 'review', label: 'Revisión', group: 'Flujo', hint: 'Comprobar y corregir resultados' },
   { id: 'export', label: 'Exportar', group: 'Flujo', hint: 'Generar el Excel final' },
   { id: 'mapa', label: 'Mapa', group: 'Herramientas', hint: 'Todos los puntos localizados' },
-  { id: 'settings', label: 'Ajustes', group: 'Herramientas', hint: 'Asistente de IA opcional' },
+  { id: 'settings', label: 'Ajustes', group: 'Herramientas', hint: 'País, reintentos y asistente de IA' },
 ]
 
 /**
  * Secciones que existen pero no se ofrecen en la navegacion.
  *
  * `records` es la tabla completa de registros. Se llega a ella desde una tarjeta
- * de grupo en Datos ("Ver registros"), no como destino independiente: tenerla en
- * la barra la convertia en una cuarta parada del ingreso de datos.
+ * de grupo en Datos ("Ver registros"), no como destino independiente.
  */
 export const HIDDEN_TABS: ReadonlySet<Tab> = new Set<Tab>(['records'])
 
@@ -54,9 +72,11 @@ export const TAB_GROUPS = TABS.reduce<{ name: string; tabs: TabEntry[] }[]>((gro
 
 /** Etiqueta visible de una seccion, incluidas las que no estan en la barra. */
 export const TAB_LABELS: Record<Tab, string> = {
+  metrics: 'Métricas',
+  quick: 'Buscar',
   data: 'Datos',
   search: 'Procesamiento',
-  review: 'Revision',
+  review: 'Revisión',
   mapa: 'Mapa',
   export: 'Exportar',
   settings: 'Ajustes',
@@ -67,13 +87,8 @@ export const TAB_LABELS: Record<Tab, string> = {
  * Vistas que ocupan exactamente la pantalla y gestionan su propio
  * desplazamiento por dentro.
  *
- * Son vistas de trabajo —listas largas, tablas anchas, mapas— donde, con scroll
- * de pagina, los filtros y la cabecera se perdian de vista al bajar.
- *
  * Solo se aplica desde `lg`. Por debajo, estas vistas apilan sus columnas en
- * una sola, y repartir un alto fijo entre cuatro bloques apilados deja a todos
- * inservibles: la cola de revision quedaba en 60 px y el mapa en 0. En pantalla
- * estrecha lo correcto es que la pagina se desplace.
+ * una sola y la pagina se desplaza con normalidad.
  */
 export const FULL_HEIGHT_TABS: ReadonlySet<Tab> = new Set<Tab>([
   'data',

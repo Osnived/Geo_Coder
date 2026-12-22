@@ -2,6 +2,7 @@ import type { ImportBatch } from '@/domain/models/batch'
 import type { Country } from '@/domain/models/country'
 import type { EstablishmentRecord } from '@/domain/models/record'
 import type { RetrySettings } from '@/domain/services/retryPolicy'
+import type { ServiceLimits } from '@/domain/services/serviceAvailability'
 
 import { createDb, type GeolocatorDb, type SessionSettings } from './db'
 import { migrateRecords } from './migrations'
@@ -25,6 +26,7 @@ export interface RecordRepository {
     requireCountry: boolean
     useFallbackProvider: boolean
     retry: RetrySettings
+    serviceLimits?: ServiceLimits
     ai: { enabled: boolean; endpoint: string; model: string }
     updatedAt: string
   }): Promise<void>

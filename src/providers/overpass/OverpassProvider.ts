@@ -1,6 +1,7 @@
 import type { AddressComponents } from '@/domain/models/geocode'
 import { emptyComponents } from '@/domain/models/geocode'
 import { ProviderError } from '@/domain/services/geocoderProvider'
+import { getServiceUsageTracker } from '@/infrastructure/services/serviceUsageTracker'
 import {
   businessTypeFor,
   parseBrand,
@@ -175,6 +176,9 @@ export function createOverpassProvider(
             `Intento ${String(attempt)}: ${error.reference} · ${error.detail ?? new URL(endpoint).host}`,
           )
           if (!error.retryable || attempt >= total) {
+            if (error.status === 502 || error.status === 504) {
+              getServiceUsageTracker().recordSaturated(PROVIDER)
+            }
             throw new ProviderError(PROVIDER, error.code, error.message, error.retryable, {
               ...(error.status === undefined ? {} : { status: error.status }),
               detail: failures.join('\n'),

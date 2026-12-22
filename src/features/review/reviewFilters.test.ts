@@ -64,9 +64,9 @@ describe('filtro por grupo', () => {
   })
 })
 
-describe('filtro por geocodificacion', () => {
+describe('filtro por coordenadas', () => {
   it('"con coordenadas" deja los que tienen resultado', () => {
-    expect(ids(filterForReview(records, filters({ geocode: 'located' })))).toEqual([
+    expect(ids(filterForReview(records, filters({ geocode: 'withCoordinates' })))).toEqual([
       'encontrado',
       'flojo',
       'a-mano',
@@ -132,29 +132,66 @@ describe('combinacion de filtros', () => {
   it('una combinacion imposible no devuelve nada', () => {
     // Con coordenadas y a la vez con error de proveedor: no existe.
     expect(
-      filterForReview(records, filters({ geocode: 'located', outcome: 'pending', groupId: 'g-2' })),
+      filterForReview(
+        records,
+        filters({ geocode: 'withCoordinates', outcome: 'pending', groupId: 'g-2' }),
+      ),
     ).toEqual([])
   })
 })
 
 describe('summarizeReview', () => {
-  it('resume total, localizados, pendientes y grupos', () => {
+  it('resume total, con coordenadas, por decidir y grupos', () => {
     expect(summarizeReview(records)).toEqual({
       total: 5,
-      located: 3,
-      pending: 3,
+      withCoordinates: 3,
+      toDecide: 3,
       groups: 3,
-      locatedPercentage: 60,
+      withCoordinatesPercentage: 60,
     })
+  })
+
+  it('distingue el 80% con coordenadas de los confirmados (2/5) y cuenta los no encontrados por decidir', () => {
+    // 2 confirmados (FOUND + MANUALLY_VERIFIED), 4 con coordenadas y 3 por decidir
+    // (incluye NOT_FOUND, a diferencia de los dudosos por revisar de Metricas).
+    const five = [
+      record('encontrado', 'FOUND'),
+      record('a-mano', 'MANUALLY_VERIFIED', { verified: true, batchId: 'g-2' }),
+      record('flojo', 'LOW_CONFIDENCE'),
+      record('dudoso', 'NEEDS_REVIEW'),
+      record('vacio', 'NOT_FOUND', { withResult: false, batchId: 'g-3' }),
+    ]
+    const summary = summarizeReview(five)
+    expect(summary.total).toBe(5)
+    expect(summary.withCoordinates).toBe(4)
+    expect(summary.withCoordinatesPercentage).toBe(80)
+    expect(summary.toDecide).toBe(3)
+    expect(summary.groups).toBe(3)
+  })
+
+  it('reproduce la contradiccion 2 dudosos frente a 4 por decidir con un ERROR adicional', () => {
+    const six = [
+      record('encontrado', 'FOUND'),
+      record('a-mano', 'MANUALLY_VERIFIED', { verified: true, batchId: 'g-2' }),
+      record('flojo', 'LOW_CONFIDENCE'),
+      record('dudoso', 'NEEDS_REVIEW'),
+      record('vacio', 'NOT_FOUND', { withResult: false, batchId: 'g-3' }),
+      record('roto', 'ERROR', { withResult: false, batchId: 'g-3' }),
+    ]
+    const summary = summarizeReview(six)
+    expect(summary.total).toBe(6)
+    expect(summary.withCoordinates).toBe(4)
+    expect(summary.withCoordinatesPercentage).toBe(67)
+    expect(summary.toDecide).toBe(4)
   })
 
   it('un conjunto vacio no divide por cero', () => {
     expect(summarizeReview([])).toEqual({
       total: 0,
-      located: 0,
-      pending: 0,
+      withCoordinates: 0,
+      toDecide: 0,
       groups: 0,
-      locatedPercentage: 0,
+      withCoordinatesPercentage: 0,
     })
   })
 

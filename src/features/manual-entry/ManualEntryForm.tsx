@@ -2,8 +2,9 @@ import { useMemo, useState, type FormEvent } from 'react'
 
 import { useAppStore } from '@/app/store'
 import { Button, Callout, Field, Section, TextInput } from '@/components/ui/primitives'
+import { fieldLabel } from '@/features/column-mapping/fieldLabels'
 import { describeBatch } from '@/domain/models/batch'
-import { emptyFields, FIELD_LABELS, NORMALIZED_FIELDS } from '@/domain/models/fields'
+import { emptyFields, NORMALIZED_FIELDS } from '@/domain/models/fields'
 import type { NormalizedField, NormalizedFields } from '@/domain/models/fields'
 import type { PlaceKind, PlaceSuggestion } from '@/domain/services/placeProvider'
 import { regionOf } from '@/domain/services/placeSuggestions'
@@ -21,6 +22,10 @@ import { PlaceField } from './PlaceField'
 const SUGGESTED_FIELDS: Partial<Record<NormalizedField, PlaceKind>> = {
   city: 'city',
   region: 'region',
+}
+
+function recordsLabel(count: number): string {
+  return count === 1 ? '1 registro' : `${String(count)} registros`
 }
 
 /**
@@ -111,16 +116,16 @@ export function ManualEntryForm() {
   return (
     <Section
       title="Nuevo registro manual"
-      description="Todos los campos son opcionales, pero cuanto mas completes mejor sera la busqueda."
+      description="Todos los campos son opcionales, pero cuanto más completes, mejor será la búsqueda."
       actions={
         activeGroup ? (
           <Button
             variant="ghost"
             onClick={() => {
               closeManualGroup()
-              setFeedback('Grupo cerrado. El siguiente registro abrira uno nuevo.')
+              setFeedback('Grupo cerrado. El siguiente registro abrirá uno nuevo.')
             }}
-            title="Los registros siguientes formaran un grupo aparte"
+            title="Los registros siguientes formarán un grupo aparte"
           >
             Cerrar grupo
           </Button>
@@ -128,13 +133,13 @@ export function ManualEntryForm() {
       }
     >
       {activeGroup ? (
-        <p className="text-ink-muted text-xs">
-          Grupo abierto: <span className="font-medium">{describeBatch(activeGroup)}</span> ·{' '}
-          {inGroup} registro(s)
+        <p className="text-ink-muted text-xs" role="status">
+          Grupo abierto: <span className="text-ink font-medium">{describeBatch(activeGroup)}</span>{' '}
+          · {recordsLabel(inGroup)}
         </p>
       ) : (
         <p className="text-ink-muted text-xs">
-          El primer registro abrira un grupo nuevo con la fecha y la hora de ahora.
+          El primer registro abrirá un grupo nuevo con la fecha y la hora actuales.
         </p>
       )}
 
@@ -147,7 +152,7 @@ export function ManualEntryForm() {
               return (
                 <PlaceField
                   key={field}
-                  label={FIELD_LABELS[field]}
+                  label={fieldLabel(field)}
                   kind={kind}
                   value={values[field]}
                   country={suggestionCountry}
@@ -164,15 +169,16 @@ export function ManualEntryForm() {
             return (
               <Field
                 key={field}
-                label={FIELD_LABELS[field]}
+                label={fieldLabel(field)}
                 hint={
                   field === 'country' && country && values.country.trim() === ''
-                    ? `Si lo dejas vacio se usara ${country.name}`
+                    ? `Si lo dejas vacío se usará ${country.name}`
                     : undefined
                 }
               >
                 <TextInput
                   value={values[field]}
+                  autoComplete="off"
                   onChange={(event) => {
                     setField(field, event.target.value)
                   }}
@@ -185,7 +191,7 @@ export function ManualEntryForm() {
         {error ? <Callout tone="danger">{error}</Callout> : null}
         {feedback ? <Callout tone="ok">{feedback}</Callout> : null}
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" variant="primary" disabled={isEmpty}>
             Agregar registro
           </Button>

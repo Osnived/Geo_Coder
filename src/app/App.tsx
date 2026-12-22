@@ -1,17 +1,23 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 
-import { persistenceAvailable, useAppStore } from '@/app/store'
-import { Button, Callout } from '@/components/ui/primitives'
+import { useAppStore } from '@/app/store'
+import type { AuthPort } from '@/domain/services/auth'
+import { HomePage } from '@/features/auth/HomePage'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { WelcomeToast } from '@/features/auth/WelcomeToast'
 import { DataPanel } from '@/features/data/DataPanel'
 import { ExportPanel } from '@/features/export/ExportPanel'
+import { LoadingFallback, LoginIntro, usePrefersReducedMotion } from '@/features/loading'
+import { MetricsPanel } from '@/features/metrics/MetricsPanel'
 import { RecordsTable } from '@/features/results/RecordsTable'
 import { SearchPanel } from '@/features/search/SearchPanel'
 import { AiSettingsPanel } from '@/features/settings/AiSettingsPanel'
-import { cx } from '@/shared/cx'
 
+import { AuthProvider, useAuth } from './auth/AuthContext'
+import { hasStoredSession } from './auth/hasStoredSession'
+import { AppShell } from './AppShell'
 import { NavigationProvider } from './navigation'
-import { Sidebar } from './Sidebar'
-import { FULL_HEIGHT_TABS, PARENT_TAB, TAB_LABELS, type Tab } from './tabs'
+import type { Tab } from './tabs'
 
 // Leaflet pesa lo suyo: solo se descarga al abrir las vistas que lo usan.
 const ReviewPanel = lazy(() =>
@@ -20,111 +26,159 @@ const ReviewPanel = lazy(() =>
 const GlobalMapPanel = lazy(() =>
   import('@/features/map/GlobalMapPanel').then((module) => ({ default: module.GlobalMapPanel })),
 )
+const QuickSearchPanel = lazy(() =>
+  import('@/features/quick-search/QuickSearchPanel').then((module) => ({
+    default: module.QuickSearchPanel,
+  })),
+)
 
-function Loading({ label }: { label: string }) {
-  return <p className="text-ink-muted py-10 text-center text-sm">{label}</p>
+function reloadPage() {
+  window.location.reload()
 }
 
-export function App() {
+/** Esqueleto inmediato; a los 15 s ofrece reintentar. */
+function Skeleton({ variant }: { variant: 'app' | 'view' }) {
+  return <LoadingFallback variant={variant} showSkeleton skeletonDelayMs={0} onRetry={reloadPage} />
+}
+
+function AuthenticatedApp({
+  user,
+  justSignedIn,
+  onSignOut,
+}: {
+  user: { id: string; email: string; role: 'admin' | 'user' }
+  justSignedIn: boolean
+  onSignOut: () => void
+}) {
   const hydrate = useAppStore((state) => state.hydrate)
   const isHydrated = useAppStore((state) => state.isHydrated)
-  const [tab, setTab] = useState<Tab>('data')
-  const [navOpen, setNavOpen] = useState(false)
+  const reducedMotion = usePrefersReducedMotion()
+  const [tab, setTab] = useState<Tab>('metrics')
+  const [introFinished, setIntroFinished] = useState(false)
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false)
 
   useEffect(() => {
     void hydrate()
   }, [hydrate])
 
+  // Con movimiento reducido no se retiene: la animación se salta de entrada.
+  useEffect(() => {
+    if (justSignedIn && reducedMotion) setIntroFinished(true)
+  }, [justSignedIn, reducedMotion])
+
+  const showIntro = justSignedIn && !reducedMotion && !introFinished
+  const showWelcome = justSignedIn && !showIntro && !welcomeDismissed
+
+  const finishIntro = useCallback(() => {
+    setIntroFinished(true)
+  }, [])
+
+  const dismissWelcome = useCallback(() => {
+    setWelcomeDismissed(true)
+  }, [])
+
   const go = useCallback((next: Tab) => {
     setTab(next)
-    setNavOpen(false)
   }, [])
 
   const navigation = useMemo(() => ({ current: tab, go }), [tab, go])
 
-  const fillsHeight = FULL_HEIGHT_TABS.has(tab)
-  const parent = PARENT_TAB[tab]
+  const welcome = showWelcome ? <WelcomeToast user={user} onClose={dismissWelcome} /> : null
+  const intro = showIntro ? <LoginIntro onFinish={finishIntro} /> : null
+
+  if (!isHydrated) {
+    return (
+      <>
+        <Skeleton variant="app" />
+        {welcome ? (
+          <div className="fixed top-4 right-4 z-40 w-[min(22rem,calc(100vw-2rem))]">{welcome}</div>
+        ) : null}
+        {intro}
+      </>
+    )
+  }
 
   return (
-    <NavigationProvider value={navigation}>
-      <div className="relative flex h-screen overflow-hidden">
-        <Sidebar tab={tab} open={navOpen} onSelect={go} />
-
-        {navOpen ? (
-          <button
-            type="button"
-            aria-label="Cerrar el menu"
-            className="fixed inset-0 z-20 bg-black/30 md:hidden"
-            onClick={() => {
-              setNavOpen(false)
-            }}
-          />
-        ) : null}
-
-        <main
-          className={cx(
-            'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4',
-            // Las vistas altas no desplazan la pagina: lo hacen por dentro.
-            // Por debajo de `lg` apilan sus columnas y, si necesitan mas alto
-            // que la ventana, la pagina se desplaza.
-            fillsHeight ? 'overflow-y-auto lg:overflow-hidden' : 'overflow-y-auto',
-          )}
-        >
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setNavOpen(true)
-              }}
-              className="border-border-strong bg-surface text-ink flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium md:hidden"
-            >
-              <span aria-hidden="true">☰</span>
-              {TAB_LABELS[tab]}
-            </button>
-
-            {/* Las vistas sin entrada propia en la barra necesitan una salida. */}
-            {parent ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  go(parent)
-                }}
-              >
-                <span aria-hidden="true">←</span> Volver a {TAB_LABELS[parent]}
-              </Button>
-            ) : null}
-          </div>
-
-          {!persistenceAvailable ? (
-            <Callout tone="warn">
-              IndexedDB no esta disponible en este navegador. La sesion funcionara, pero no se
-              guardara al recargar la pagina.
-            </Callout>
+    <>
+      <NavigationProvider value={navigation}>
+        <AppShell tab={tab} onSelect={go} user={user} onSignOut={onSignOut} welcome={welcome}>
+          {tab === 'metrics' ? <MetricsPanel /> : null}
+          {tab === 'quick' ? (
+            <Suspense fallback={<Skeleton variant="view" />}>
+              <QuickSearchPanel />
+            </Suspense>
           ) : null}
+          {tab === 'data' ? <DataPanel /> : null}
+          {tab === 'records' ? <RecordsTable /> : null}
+          {tab === 'search' ? <SearchPanel /> : null}
+          {tab === 'review' ? (
+            <Suspense fallback={<Skeleton variant="view" />}>
+              <ReviewPanel />
+            </Suspense>
+          ) : null}
+          {tab === 'mapa' ? (
+            <Suspense fallback={<Skeleton variant="view" />}>
+              <GlobalMapPanel />
+            </Suspense>
+          ) : null}
+          {tab === 'export' ? <ExportPanel /> : null}
+          {tab === 'settings' ? <AiSettingsPanel /> : null}
+        </AppShell>
+      </NavigationProvider>
+      {intro}
+    </>
+  )
+}
 
-          {!isHydrated ? (
-            <Loading label="Cargando sesion..." />
-          ) : (
-            <div className={cx(fillsHeight && 'flex flex-col lg:min-h-0 lg:flex-1')}>
-              {tab === 'data' ? <DataPanel /> : null}
-              {tab === 'records' ? <RecordsTable /> : null}
-              {tab === 'search' ? <SearchPanel /> : null}
-              {tab === 'review' ? (
-                <Suspense fallback={<Loading label="Cargando mapa..." />}>
-                  <ReviewPanel />
-                </Suspense>
-              ) : null}
-              {tab === 'mapa' ? (
-                <Suspense fallback={<Loading label="Cargando mapa..." />}>
-                  <GlobalMapPanel />
-                </Suspense>
-              ) : null}
-              {tab === 'export' ? <ExportPanel /> : null}
-              {tab === 'settings' ? <AiSettingsPanel /> : null}
-            </div>
-          )}
-        </main>
-      </div>
-    </NavigationProvider>
+function Root() {
+  const { status, user, justSignedIn, signOut } = useAuth()
+  const [publicView, setPublicView] = useState<'home' | 'login'>('home')
+
+  if (status === 'loading') {
+    // Sin sesion guardada no se dibuja la estructura privada.
+    return hasStoredSession() ? (
+      <Skeleton variant="app" />
+    ) : (
+      <LoadingFallback onRetry={reloadPage} />
+    )
+  }
+
+  if (status === 'authenticated' && user) {
+    return (
+      <AuthenticatedApp
+        user={user}
+        justSignedIn={justSignedIn}
+        onSignOut={() => {
+          setPublicView('home')
+          void signOut()
+        }}
+      />
+    )
+  }
+
+  if (publicView === 'login') {
+    return (
+      <LoginPage
+        onBack={() => {
+          setPublicView('home')
+        }}
+      />
+    )
+  }
+
+  return (
+    <HomePage
+      onSignIn={() => {
+        setPublicView('login')
+      }}
+    />
+  )
+}
+
+export function App({ authAdapter }: { authAdapter?: AuthPort | undefined } = {}) {
+  return (
+    <AuthProvider adapter={authAdapter}>
+      <Root />
+    </AuthProvider>
   )
 }

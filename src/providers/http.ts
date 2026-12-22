@@ -1,4 +1,13 @@
 import { ProviderError } from '@/domain/services/geocoderProvider'
+import {
+  describeWait,
+  formatLocalTime,
+  mapProviderToService,
+  SERVICE_LABELS,
+  type ServiceAvailability,
+  type ServiceId,
+} from '@/domain/services/serviceAvailability'
+import { getServiceUsageTracker } from '@/infrastructure/services/serviceUsageTracker'
 
 /** Utilidades HTTP compartidas por los proveedores. */
 
@@ -34,6 +43,23 @@ function combineSignals(
   }
 }
 
+
+function blockedMessage(service: ServiceId, availability: ServiceAvailability): string {
+  const label = SERVICE_LABELS[service]
+  if (availability.state === 'saturated') {
+    return `${label} está saturado en este momento. Comprueba el estado del servicio antes de reintentar.`
+  }
+  if (availability.waitUntil === null) return `${label} está en espera.`
+  const clock = formatLocalTime(availability.waitUntil)
+  if (availability.waitKind === 'daily-limit') {
+    return `Límite diario de referencia de la app alcanzado para ${label}. Vuelve a estar disponible a las ${clock}.`
+  }
+  if (availability.estimated) {
+    return `${label} está en espera por una estimación de la app. Vuelve a intentarlo a las ${clock}.`
+  }
+  return `${label} está en espera hasta las ${clock}.`
+}
+
 /**
  * GET JSON con tiempo de espera y errores tipados.
  *
@@ -53,6 +79,24 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions): Prom
   })
 
   try {
+    const service = mapProviderToService(options.provider)
+    const tracker = getServiceUsageTracker()
+    if (service !== null) {
+      const decision = tracker.beginRequest(service)
+      if (!decision.allowed) {
+        throw new ProviderError(
+          options.provider,
+          'RATE_LIMITED',
+          blockedMessage(service, decision.availability),
+          false,
+          {
+            status: 429,
+            detail: `Límite local de la app · ${describeWait(decision.availability)}`,
+          },
+        )
+      }
+    }
+
     const response = await fetch(url, {
       signal,
       headers: { Accept: 'application/json' },
@@ -61,6 +105,9 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions): Prom
     })
 
     if (response.status === 429) {
+      if (service !== null) {
+        tracker.recordRateLimit(service, response.headers.get('retry-after'))
+      }
       throw new ProviderError(
         options.provider,
         'RATE_LIMITED',
@@ -88,6 +135,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions): Prom
       )
     }
 
+    if (service !== null) tracker.recordSuccess(service)
     const body = await response.text()
     try {
       return JSON.parse(body) as T

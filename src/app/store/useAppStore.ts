@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 import type { NormalizedField } from '@/domain/models/fields'
 import { createDiscoveryBatch, createExcelBatch, createManualBatch } from '@/domain/models/batch'
-import type { GeocodeQuery } from '@/domain/models/geocode'
+import type { GeocodeAttempt, GeocodeQuery } from '@/domain/models/geocode'
 import type { EstablishmentRecord } from '@/domain/models/record'
 import type { RecordStatus } from '@/domain/models/status'
 import { suggestColumnMapping } from '@/domain/rules/columnMatching'
@@ -21,6 +21,12 @@ import {
   type GeocodeOptions,
   type GeocodeOutcome,
 } from '@/domain/services/geocoderService'
+import {
+  NOOP_ERROR_LOGGER,
+  sanitizeErrorLogInput,
+  type ProviderErrorLogInput,
+  type ProviderErrorLogger,
+} from '@/domain/services/errorLog'
 import { buildDiscoveryRecords, parseBrand } from '@/domain/services/placeDiscovery'
 import { describeProviderError, ProviderError } from '@/domain/services/geocoderProvider'
 import { completeComponents, hasMissingAddress } from '@/domain/services/reverseGeocoder'
@@ -40,6 +46,12 @@ import {
 } from '@/domain/services/retryPolicy'
 import { createScorer } from '@/domain/services/scoringService'
 import { findCountryByCode } from '@/shared/countries'
+import {
+  clampServiceLimits,
+  DEFAULT_SERVICE_LIMITS,
+  type ServiceLimits,
+} from '@/domain/services/serviceAvailability'
+import { getServiceUsageTracker } from '@/infrastructure/services/serviceUsageTracker'
 import {
   AMBIGUITY_DELTA,
   CONFIDENCE_CAPS,
@@ -76,6 +88,54 @@ export function getScorer(): CandidateScorer {
 
 export function setScorer(next: CandidateScorer): void {
   scorer = next
+}
+
+/**
+ * Logger de errores de proveedores. Sin sesion autenticada queda en no-op; el
+ * proveedor de autenticacion lo activa al entrar y lo desactiva al salir.
+ */
+let errorLogger: ProviderErrorLogger = NOOP_ERROR_LOGGER
+
+export function setErrorLogger(next: ProviderErrorLogger | null): void {
+  errorLogger = next ?? NOOP_ERROR_LOGGER
+}
+
+function logProviderError(input: ProviderErrorLogInput): void {
+  const entry = sanitizeErrorLogInput(input)
+  if (entry.reference === '' || entry.provider === '' || entry.message === '') return
+  void errorLogger.log(entry).catch(() => {
+    // El registro de errores nunca interrumpe el procesamiento.
+  })
+}
+
+function logProviderErrorFrom(error: ProviderError): void {
+  logProviderError({
+    reference: error.reference,
+    provider: error.provider,
+    message: error.message,
+    detail: error.detail ?? null,
+  })
+}
+
+/** Registra un error de proveedor si hay sesion y el error lo es; ignora el resto. */
+export function reportProviderError(error: unknown): void {
+  if (error instanceof ProviderError) logProviderErrorFrom(error)
+}
+
+/** Registra los intentos fallidos por un proveedor, ya con el resultado final. */
+function logFailedAttempts(attempts: readonly GeocodeAttempt[]): void {
+  for (const attempt of attempts) {
+    const error = attempt.error
+    if (error === null) continue
+    // Los fallos no atribuibles a un proveedor no llevan referencia ni proveedor.
+    if (error.reference === undefined && error.provider === undefined) continue
+    logProviderError({
+      reference: error.reference ?? attempt.provider,
+      provider: error.provider ?? attempt.provider,
+      message: error.message,
+      detail: error.detail ?? null,
+    })
+  }
 }
 
 /**
@@ -173,6 +233,7 @@ async function enrichPlaces(
       }
     } catch (error) {
       if (signal.aborted) return
+      if (error instanceof ProviderError) logProviderErrorFrom(error)
       if (
         error instanceof ProviderError &&
         (error.code === 'RATE_LIMITED' || error.code === 'FORBIDDEN')
@@ -198,6 +259,7 @@ function persistSettings(state: AppState): void {
     requireCountry: state.requireCountry,
     useFallbackProvider: state.useFallbackProvider,
     retry: state.retry,
+    serviceLimits: state.serviceLimits,
     ai: state.ai,
     updatedAt: nowIso(),
   })
@@ -325,6 +387,8 @@ async function geocodePass(
       outcome = await retryWithAssistant(target, outcome, baseOptions, get().ai, signal)
     }
 
+    logFailedAttempts(outcome.attempts)
+
     // El registro pudo editarse mientras se buscaba: se relee antes de escribir.
     const current = get().records.find((record) => record.id === target.id)
     if (!current) continue
@@ -333,6 +397,7 @@ async function geocodePass(
       ...current,
       status: outcome.status,
       result: outcome.result,
+      attempts: outcome.attempts,
       updatedAt: nowIso(),
     }
     await repository.save(updated)
@@ -364,6 +429,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   requireCountry: true,
   useFallbackProvider: false,
   retry: DEFAULT_RETRY_SETTINGS,
+  serviceLimits: DEFAULT_SERVICE_LIMITS,
 
   setCountry: (country) => {
     set({ country })
@@ -390,6 +456,17 @@ export const useAppStore = create<AppState>()((set, get) => ({
         maxRetries: clampMaxRetries(settings.maxRetries ?? current.maxRetries),
       },
     })
+    persistSettings(get())
+  },
+
+  setServiceLimits: (limits) => {
+    const next: ServiceLimits = clampServiceLimits({
+      nominatim: limits.nominatim ?? get().serviceLimits.nominatim,
+      photon: limits.photon ?? get().serviceLimits.photon,
+      overpass: limits.overpass ?? get().serviceLimits.overpass,
+    })
+    set({ serviceLimits: next })
+    getServiceUsageTracker().setLimits(next)
     persistSettings(get())
   },
 
@@ -613,10 +690,13 @@ export const useAppStore = create<AppState>()((set, get) => ({
       repository.loadBatches(),
       repository.loadSettings(),
     ])
+    const serviceLimits = clampServiceLimits(settings?.serviceLimits)
+    getServiceUsageTracker().setLimits(serviceLimits)
     set({
       records,
       batches,
       isHydrated: true,
+      serviceLimits,
       country: settings?.country ?? null,
       requireCountry: settings?.requireCountry ?? true,
       useFallbackProvider: settings?.useFallbackProvider ?? false,
@@ -765,6 +845,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       await enrichPlaces(get, set, signal)
     } catch (error) {
       if (signal.aborted) return
+      if (error instanceof ProviderError) logProviderErrorFrom(error)
       set({
         discoveryStatus: 'error',
         discoveryError: describeError(error),

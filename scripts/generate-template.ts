@@ -22,7 +22,7 @@ import {
  * entiende.
  */
 
-const OUTPUT = resolve(import.meta.dirname, '../public/samples/plantilla-geolocator.xlsx')
+const OUTPUT = resolve(import.meta.dirname, '../public/samples/plantilla-geocoder.xlsx')
 
 /** Ancho de columna estimado, con topes razonables. */
 function columnWidth(header: string, rows: readonly (readonly unknown[])[], index: number): number {
@@ -37,7 +37,7 @@ function columnWidth(header: string, rows: readonly (readonly unknown[])[], inde
 
 async function main(): Promise<void> {
   const workbook = new ExcelJS.Workbook()
-  workbook.creator = 'Geolocator'
+  workbook.creator = 'Geocoder'
   workbook.created = new Date()
 
   for (const { name, sheet } of buildTemplateWorkbook()) {

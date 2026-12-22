@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geocoder — Propuestas de animación de carga</title>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --accent: #0F766E;
+      --accent-soft: rgba(15, 118, 110, 0.12);
+      --accent-mid: rgba(15, 118, 110, 0.35);
+      --ink: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --map: #CBD5E1;
+      --cycle: 6s;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 2.5rem 1.5rem 3.5rem;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .eyebrow {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.35rem;
+    }
+
+    h1 {
+      font-size: 1.625rem;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+
+    .subtitle {
+      font-size: 0.9375rem;
+      color: var(--muted);
+      max-width: 54ch;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+
+    @media (max-width: 820px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .stage {
+      position: relative;
+      height: 250px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stage svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .card-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .num {
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 0.125rem 0.45rem;
+      border-radius: 6px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .card-desc {
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .replay-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 550;
+      color: var(--ink);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.45rem 0.75rem;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .replay-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--surface);
+    }
+
+    .replay-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .replay-btn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Shared Geocoder Logo Finale */
+    .logo-lockup {
+      opacity: 0;
+      transform-origin: 180px 108px;
+    }
+
+    .stage.is-playing .logo-lockup {
+      animation: logoReveal var(--cycle) ease-in-out infinite;
+    }
+
+    .logo-wordmark {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 17px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      fill: var(--ink);
+    }
+
+    @keyframes logoReveal {
+      0%, 60% { opacity: 0; transform: translateY(6px) scale(0.96); }
+      72%, 92% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-2px) scale(0.98); }
+    }
+
+    /* =========================================================
+       OPCIÓN 01: GLOBO ORBITAL
+       ========================================================= */
+    .stage.is-playing .globe-group {
+      animation: globeLifecycle var(--cycle) ease-in-out infinite;
+    }
+
+    .stage.is-playing .globe-map-strip {
+      animation: globeSpin var(--cycle) cubic-bezier(0.18, 0.88, 0.28, 1) infinite;
+    }
+
+    .stage.is-playing .globe-target-ring {
+      animation: globeTargetPulse var(--cycle) ease-out infinite;
+    }
+
+    .stage.is-playing .globe-target-dot {
+      animation: globeTargetDot var(--cycle) ease-out infinite;
+    }
+
+    @keyframes globeLifecycle {
+      0% { opacity: 0; transform: scale(0.92); }
+      8%, 60% { opacity: 1; transform: scale(1); }
+      70%, 100% { opacity: 0; transform: scale(0.86); }
+    }
+
+    @keyframes globeSpin {
+      0% { transform: translateX(0px); }
+      45%, 100% { transform: translateX(-168px); }
+    }
+
+    @keyframes globeTargetDot {
+      0%, 42% { opacity: 0; transform: scale(0); }
+      48%, 62% { opacity: 1; transform: scale(1); }
+      70%, 100% { opacity: 0; transform: scale(0.5); }
+    }
+
+    @keyframes globeTargetPulse {
+      0%, 44% { opacity: 0; transform: scale(0.4); }
+      50% { opacity: 0.7; transform: scale(1); }
+      62%, 100% { opacity: 0; transform: scale(2.1); }
+    }
+
+    /* =========================================================
+       OPCIÓN 02: BARRIDO DE RADAR
+       ========================================================= */
+    .stage.is-playing .radar-scene {
+      animation: radarSceneFade var(--cycle) ease-in-out infinite;
+    }
+
+    .stage.is-playing .radar-sweep {
+      transform-origin: 180px 104px;
+      animation: radarSweepRotate var(--cycle) linear infinite;
+    }
+
+    .stage.is-playing .poi-1 { animation: poiDiscover1 var(--cycle) ease-out infinite; }
+    .stage.is-playing .poi-2 { animation: poiDiscover2 var(--cycle) ease-out infinite; }
+    .stage.is-playing .poi-3 { animation: poiDiscover3 var(--cycle) ease-out infinite; }
+    .stage.is-playing .poi-4 { animation: poiDiscover4 var(--cycle) ease-out infinite; }
+
+    @keyframes radarSceneFade {
+      0% { opacity: 0; }
+      8%, 60% { opacity: 1; }
+      70%, 100% { opacity: 0; }
+    }
+
+    @keyframes radarSweepRotate {
+      0% { transform: rotate(0deg); opacity: 0.9; }
+      58% { transform: rotate(380deg); opacity: 0.9; }
+      68%, 100% { transform: rotate(400deg); opacity: 0; }
+    }
+
+    @keyframes poiDiscover1 {
+      0%, 12% { opacity: 0; transform: scale(0.3); }
+      18%, 58% { opacity: 1; transform: scale(1); }
+      68%, 100% { opacity: 0; transform: scale(0.6); }
+    }
+
+    @keyframes poiDiscover2 {
+      0%, 24% { opacity: 0; transform: scale(0.3); }
+      30%, 58% { opacity: 1; transform: scale(1); }
+      68%, 100% { opacity: 0; transform: scale(0.6); }
+    }
+
+    @keyframes poiDiscover3 {
+      0%, 36% { opacity: 0; transform: scale(0.3); }
+      42%, 58% { opacity: 1; transform: scale(1); }
+      68%, 100% { opacity: 0; transform: scale(0.6); }
+    }
+
+    @keyframes poiDiscover4 {
+      0%, 48% { opacity: 0; transform: scale(0.3); }
+      54%, 60% { opacity: 1; transform: scale(1); }
+      68%, 100% { opacity: 0; transform: scale(0.6); }
+    }
+
+    /* =========================================================
+       OPCIÓN 03: RUTA ENTRE LOCALES
+       ========================================================= */
+    .stage.is-playing .route-scene {
+      animation: routeSceneFade var(--cycle) ease-in-out infinite;
+    }
+
+    .stage.is-playing .route-path {
+      stroke-dasharray: 260;
+      stroke-dashoffset: 260;
+      animation: routeDraw var(--cycle) cubic-bezier(0.35, 0, 0.2, 1) infinite;
+    }
+
+    .stage.is-playing .route-pin-1 { animation: routePin1 var(--cycle) ease-out infinite; }
+    .stage.is-playing .route-pin-2 { animation: routePin2 var(--cycle) ease-out infinite; }
+    .stage.is-playing .route-pin-3 { animation: routePin3 var(--cycle) ease-out infinite; }
+
+    @keyframes routeSceneFade {
+      0% { opacity: 0; }
+      8%, 60% { opacity: 1; }
+      70%, 100% { opacity: 0; }
+    }
+
+    @keyframes routeDraw {
+      0%, 10% { stroke-dashoffset: 260; }
+      54%, 62% { stroke-dashoffset: 0; }
+      70%, 100% { stroke-dashoffset: 0; }
+    }
+
+    @keyframes routePin1 {
+      0%, 6% { opacity: 0; transform: translateY(-6px) scale(0.7); }
+      14%, 60% { opacity: 1; transform: translateY(0) scale(1); }
+      68%, 100% { opacity: 0; }
+    }
+
+    @keyframes routePin2 {
+      0%, 26% { opacity: 0; transform: translateY(-6px) scale(0.7); }
+      34%, 60% { opacity: 1; transform: translateY(0) scale(1); }
+      68%, 100% { opacity: 0; }
+    }
+
+    @keyframes routePin3 {
+      0%, 46% { opacity: 0; transform: translateY(-8px) scale(0.75); }
+      54%, 62% { opacity: 1; transform: translateY(0) scale(1.1); }
+      70%, 100% { opacity: 0; }
+    }
+
+    /* =========================================================
+       OPCIÓN 04: CRUCE DE COORDENADAS
+       ========================================================= */
+    .stage.is-playing .coord-scene {
+      animation: coordSceneTilt var(--cycle) ease-in-out infinite;
+      transform-origin: 180px 105px;
+    }
+
+    .stage.is-playing .coord-lat {
+      stroke-dasharray: 280;
+      stroke-dashoffset: 280;
+      animation: coordLineDraw var(--cycle) ease-out infinite;
+    }
+
+    .stage.is-playing .coord-lon {
+      stroke-dasharray: 180;
+      stroke-dashoffset: 180;
+      animation: coordLineDrawLon var(--cycle) ease-out infinite;
+    }
+
+    .stage.is-playing .coord-crosshair-h {
+      animation: crosshairH var(--cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .stage.is-playing .coord-crosshair-v {
+      animation: crosshairV var(--cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .stage.is-playing .coord-lock {
+      animation: coordLockPulse var(--cycle) ease-out infinite;
+    }
+
+    @keyframes coordSceneTilt {
+      0% { opacity: 0; transform: scale(0.96); }
+      8%, 54% { opacity: 1; transform: scale(1) skewX(0deg) scaleY(1); }
+      66% { opacity: 0.35; transform: scale(0.72) skewX(-24deg) scaleY(0.55); }
+      72%, 100% { opacity: 0; transform: scale(0.68) skewX(-24deg) scaleY(0.55); }
+    }
+
+    @keyframes coordLineDraw {
+      0% { stroke-dashoffset: 280; }
+      28%, 100% { stroke-dashoffset: 0; }
+    }
+
+    @keyframes coordLineDrawLon {
+      0%, 8% { stroke-dashoffset: 180; }
+      34%, 100% { stroke-dashoffset: 0; }
+    }
+
+    @keyframes crosshairH {
+      0%, 16% { transform: translateY(-48px); opacity: 0; }
+      24% { opacity: 1; }
+      46%, 100% { transform: translateY(0px); opacity: 1; }
+    }
+
+    @keyframes crosshairV {
+      0%, 18% { transform: translateX(64px); opacity: 0; }
+      26% { opacity: 1; }
+      46%, 100% { transform: translateX(0px); opacity: 1; }
+    }
+
+    @keyframes coordLockPulse {
+      0%, 44% { opacity: 0; transform: scale(0.3); }
+      50% { opacity: 1; transform: scale(1); }
+      60%, 100% { opacity: 0; transform: scale(1.8); }
+    }
+
+    /* =========================================================
+       PREFERS-REDUCED-MOTION
+       ========================================================= */
+    @media (prefers-reduced-motion: reduce) {
+      .stage.is-playing * {
+        animation: none !important;
+        transition: none !important;
+      }
+
+      .globe-group,
+      .radar-scene,
+      .route-scene,
+      .coord-scene {
+        opacity: 0 !important;
+      }
+
+      .logo-lockup {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <p class="eyebrow">Geocoder · Sistema de carga</p>
+        <h1>Propuestas de animación de carga</h1>
+      </div>
+      <p class="subtitle">
+        Cuatro conceptos minimalistas que evolucionan hacia el logotipo de Geocoder (pin sobre cuadrícula en perspectiva).
+      </p>
+    </header>
+
+    <main class="grid">
+      <!-- OPCIÓN 01: GLOBO ORBITAL -->
+      <article class="card">
+        <div class="stage is-playing" aria-label="Animación 01: Globo orbital">
+          <svg viewBox="0 0 360 210" role="img" aria-hidden="true">
+            <defs>
+              <clipPath id="globe-clip">
+                <circle cx="180" cy="100" r="54" />
+              </clipPath>
+              <!-- Reusable world contour path scaled to fit globe height -->
+              <g id="world-contour">
+                <path fill="#CBD5E1" fill-rule="evenodd" d="M240.9 340.1l-1.2 1.9-4.2-0.3-4.5 0.1-2.5-0.6-1.1-0.7 8.8 0.3 2.6-1.5ZM41.6 339l-3.9 0.3-2.6-0.7-1.2-0.9-1.3-0.5 1.2-0.8 3.7 0.4 3.5 1.3ZM269.7 336.1l 2.5 0.9 1.1 2 0 1.1-6.3 1.1-8 0.9-4.7-0.2-2.6-0.6 0.3-0.9 4.3-0.5 1.7-0.7 4.7-3.1 4-0.4ZM117.6 327l 2.6 0.3 2.4-0.3-1.2 0.7-1.9 0.5-2.7-0.2-2-0.7 0.4-0.7ZM108.9 327l 3 0.7-3.7-0.2-2.8-0.6 1.5-0.4ZM162 323.9l 2.2 0.2 2.2-0.2 1.2 1.1-9.2 0-2-0.4-1.1-0.8 1.3-0.4ZM223.1 321.9l 0.2 0.9-0.9 1.5-4.6 0.7-2.6 0 1-0.8-4.6 0.5-1.5-0.6-0.1-0.8 2.2-0.8 3.7-0.1 0.7-1.8-0.1-1.6 1.2-0.9 1.8-0.3 1.1 0.7ZM224.5 287.7l 2.6 1.2 2.8 0.5-0.9 1-1.9 0.1-1-0.7-0.7 0.8-1.7 0.6-2.2-0.2-1.4-0.6-2.1-0.3-2.5-1.1-2.1-1.1-2.7-2.2 1.6 0.4 2.8 1.3 2.7 0.7 1-0.9 0.7-1.3 1.8-0.9 1.4 0.3ZM242.9 282.2l 1.6 0.9-0.6 0.7-2.7 0.6-0.9-0.7-1.7 0.9-1-0.9 2.4-1.2 1.7 0.5ZM500.6 279.4l-3.1 0.1-0.1-1 0.5-1.3 1.3 0.7 1.9 0.2ZM650.8 261.6l 1.9 0.7 2.7-0.7 1.2 0.1 0.1 2.4-0.7 0.7-0.2 1.6-0.7-0.5-1.4 1.4-1.6-0.2-1.2-1.7-0.3-1.3-1.2-1.8 0.1-0.9ZM706 261.8l 0.5 0.9 1.4-0.8 0.6 0.8 0 0.8-0.7 1-2.4 2.2 0.8 1-1.6 0-1.7 0.8-1.7 3.3-2.5 1.5-1.9-0.1-1.3-0.6-2.1-0.2-0.4-0.7 1.1-1.5 2.5-2 1.3-0.3 3.1-1.8 1.3-1.1 0.8-1.5 0.8-0.5 0.3-1.1 1.4-0.9ZM709.2 252.3l 1.5 2.1 0-1.3 0.9 0.5 0.3 1.5 1.6 0.7 1.4 0.1 1.1-0.7 1 0.2-0.4 1.8-0.7 1.1-1.5 0-0.5 0.6 0.2 0.9-2.1 2.8-1.5 0.8-0.4-0.5-0.8-0.3 1.2-1.7-0.7-1.1-2.2-0.8 0.1-0.7 1.4-0.7 0.4-1.5-0.1-1.3-0.8-1.7-2.5-2.6-0.8-1.4 0.7-0.2 1.1 1.1 1.6 0.5ZM460.1 207.1l 0.3 2.4 0.6 1-0.2 0.9-0.4 0.6-0.7-1.2-0.4 0.6 0.4 1.5-0.1 0.8-0.6 0.5-0.1 1.7-4.7 14-3.4 1.3-2.7-1.2-0.6-1.1-0.1-1.8-0.7-1.5-0.2-1.5 0.4-1.4 0.9-0.4 0-0.6 1-1.6 0.1-1.2-0.8-2.2-0.2-1.9 0.7-1.1 0.3-1.3 1 0 1.8-0.8 0.9 0 2.8-2.4 0.6-1-0.3-0.9 0.9 0.3 1.1-1.4 0-1.2 0.7-0.9 0.7 0.8ZM647.1 207.5l 0.7 1.6 1.3-0.8 1.6 1.7-0.2 0.9 0.8 2.7 0.5 0.2 0.5 1.7-0.2 1.1 0.7 1.3 4.9 2.9-0.3 0.5 1.2 1.2 0.8 2.2 0.8-0.5 0.8 0.9 0.5-0.3 0.3 2.1 3.9 3.6 0.6 1.6-0.1 2.4 0.9 1.7-0.1 1.8-0.9 2.7 0.1 1.1-0.4 1.5-0.9 1.8-1.5 1-1.4 2.5-1.8 4.2-0.2 2.1-1.2 0.6-2.2 0.1-1.8 0.8-2.2 1.7-2.8-1.3 0.3-1-1.1 0.4-1.8 1.4-5.9-1.6-1.3-1.2-0.8-2.5-1-0.8-2-0.3 0.7-0.9-0.5-1.5-1 1.4-1.7 0.3 1-1.1 0.3-1.1 0.8-1-0.2-1.5-1.6 1.7-1.3 0.7-0.7 1.6-1.6-0.8 0.1-1.1-1.3-1.5-1-0.7 0.3-0.5-2.5-1.2-1.4 0-1.9-1-3.6 0.2-4.9 1.4-1.9-0.2-2.1 1.1-1.8 0.4-0.3 1.1-0.8 0.8-2.9 0.2-1.8-0.4-2.8 0.4-1.2 1-0.6-0.1-1.9 1.2-2.9 0-3.1-1.7 0-1.2 1-0.2 0.3-0.5 0.2-2.1-0.2-1.2-1.1-2-0.3-1.1 0.1-1.2-0.9-1.9-0.9-0.8-0.2-1.5-1.4-2.5 0.9 0.9-0.7-1.9 1 0.6 0.6 0.8-0.1-1-1.6-2.8 0.2-1.2 0.7-1.5-0.2-1.2 0.8-1.4 0.1 1.5 0.9-1.3 4.1-2.3 0.9-0.2 0.6 0.3 1.6-0.8 1.2-0.2 0.8-0.6 1.1 0.1 2.1-0.6 1.1-0.9 0.5-1.1 1.2-1 0.1-1.9 1.4-1.7 0.9 1.7 0.8-0.4-0.7-0.9 0.6-1 0.9 0.5 0.3-1.6 1.1-0.9 0.4-0.8 1-0.4 0.1-0.5 0.9 0.2 0-0.5 1.8-0.6 2.6 2.1 2.5 0.2-0.4-1.1 1-1.6 0.9-0.5-0.3-0.5 0.8-1.1 1.2-0.7 1.1 0.2 1.7-0.4-0.1-1-1.5-0.7 1.1-0.2 2.4 1.3 1.7 0.5 0.6-0.2 1.2 0.6 1.2-0.6 0.7 0.2 0.5-0.4 0.9 1-0.5 1.1-0.8 0.8-0.7 0 0.3 0.8-1.3 2 0.1 0.6 4.2 2.4 1.4 1.2 1.6 0.5 0.3 0.6 1.9 0.7 1.3-0.7 1.7-4.6-0.4-2.7 0.3-1.5 0.4-0.4-0.3-0.7 0.9-2.7 0.7-0.8 0.6 1 0.1 1.3 0.5 0.2 0.1 0.9 0.7 1ZM577.2 193.6l 3.9 0.2 0.4-0.9 3.7 1 0.8 1.3 3 0.4 2.4 1.1-2.3 0.8-2.2-0.8-3.9-0.1-4.1-1.1-1.5-0.2-0.8 0.2-3.7-0.8-0.3-0.8-1.9-0.2 1.4-1.9 2.4 0.1 1.6 0.8 0.9 0.1ZM628.3 182.3l 0.5 3.2 2.1 1.2 1.7-2.1 2.3-1.2 1.8 0 3.2 1.4 2.1 0.4 7.2 2.5 2.5 2.1 0.3 1.1 3.3 1.3 0.5 1-1.9 0.2 0.5 1.4 1.8 1.3 1.3 2.1 1.1-0.1-0.1 0.9 1.6 0.4-0.6 0.3 2.1 0.9-0.2 0.6-1.3 0.1-0.5-0.5-3.8-0.5-2.7-2.4-1-1.8-2.6-0.8-1.7 0.5-1.2 0.7 0.2 1.5-1.5 0.7-1.2-0.4-2-0.1-1.8-1.6-2-0.4-0.5 0.6-2.6 0 0.9-1.6 1.2-0.6-0.5-2.1-0.9-1.7-3.9-1.7-1.7-0.2-3-1.8-0.6 0.9-0.7 0.2-0.5-0.7 0-0.9-1.5-1 2.1-0.7 1.5 0.1-0.2-0.6-2.9 0-0.8-1.2-1.8-0.3-0.9-1 2.7-0.5 1.1-0.7 3.2 0.9ZM610.5 177.2l-1.6 1.9-1.5 0.4-2-0.4-5 0.4-0.3 1.5 1.8 1.8 1-0.9 3.8-0.7-0.2 1-0.9-0.3-0.8 1.1-1.8 0.8 1.9 2.6-0.4 0.7 1.8 2.3 0 1.3-1 0.6-0.8-0.7 0.9-1.7-1.9 0.8-0.5-0.6 0.2-0.7-1.4-1.2 0.1-1.9-1.3 0.6 0.3 5.2-1.3 0.2-0.9-0.5 0.6-1.9-0.3-1.9-0.8 0-0.7-1.4 0.9-1.3 0.2-1.6 1.5-3.8 1.7-1.5 1.5 0.6 4.9 0.2 1.9-1.5ZM571.6 191.7l-2.2 0-1.7-1.6-2.5-1.7-2.4-2.8-2.5-4.3-1.8-1.7-1.3-3.2-1.8-1.3-1-1.7-1.5-1.1-2.1-2.2-0.2-1.1 4.4 0.5 1.7 2 2.7 2.2 1.9 2.1 2 0 1.7 1.4 1.2 1.7 1.5 0.9-0.8 1.6 1.1 0.7 0.7 0.1 0.4 1.4 0.7 1.1 1.4 0.2 1 1.2-0.5 2.5ZM595.7 176.3l 2.3 1.9-2.4 0.2-0.6 1.4 0 1.8-1.9 1.4 0 2-0.8 3-0.3-0.7-2.3 0.9-0.8-1.2-1.4-0.1-1-0.7-2.4 0.8-0.7-1-3-0.1-0.3-2.7-1-0.6-0.9-1.7-0.3-1.7 0.2-1.9 1.2-1.3 1.5 0.7 1.5-0.4 0.4-1.7 3.3-0.8 2.4-2.9 2.5-1.8 1.5-1.4 1.1-1.5 0.8-0.1 1 1.1 0.1 0.8 3 1.2-0.2 0.8-1.3 0.1 0.3 0.9-1.4 0.7-1.2 1.8 1.5 1.9ZM178.9 41l 0 2.1 2.7-1.6 2.4 1.3-0.6 1.5 1.9 1.3 2.1-1.4 1.4-1.8 0.2-2.2 5.8 0.5 2.6 1 0.2 1-1.5 1 1.4 1.1-0.3 1-3.9 1.4-2.8 0.3-2-0.6-0.6 1-2 1.7-0.5 0.8-2.4 1.4-2.8 0.1-1.6 0.9-0.1 1.3-2.4 0.2-2.4 1.7-2.2 2.2-0.8 1.6-0.1 2.3 3 0.3 1.8 3.4 2.8-0.4 3.7 0.9 3.5 1.7 4.6 1.4 5.5 0.3-0.4 1.7 0.6 2 1.5 2.3 3 1.9 1.5-0.7 1.1-2-1-3.2-1.5-1 3.2-1 2.3-1.4 1.1-1.4-0.1-1.3-1.4-1.7-2.4-1.5 2.3-2.1-0.8-1.8-0.7-3.1 1.4-0.5 5.5 0.7 1.6-0.5 4.3 1.8 0.7 0.8 3.5 0.2 0 1.7 0.6 2.5 1.9 0.3 1.4 1.2 2.9-1.1 1.9-2.2 1.3-1 6.4 6.8-0.8 1.2 2.7 1.1 1.8 1.2 3.1 0.5 1.3 0.6 0.8 1.7 1.6 0.3 0.8 0.8 0.1 2.2-2.9 1.5-3.3 0.7-2.5 1.6-3.3 0.3-4.3-0.4-5.1 0.1-1.7 1.5-2.5 0.9-5.2 4.5 1.7-0.4 3.2-2.6 4.2-1.7 3-0.2 1.8 1-1.9 1.4 1.3 3.6 2.6 1 3.3-0.3 2-2.2 0.1 1.4 1.3 0.8-2.5 1.3-6.4 2-2.2 1.4-1.5-0.1-0.1-1.7 3.5-1.7-5.5 0.3 0.4 0.7-6.3 2.2-1.2 1.3-0.3 1.4 0.7 1.1 0.8 0-0.2-0.7 0.6 0.5-0.1 0.5-5.9 0.9-1.6 0.5 2.9-0.3 0.6 0.3-2.8 0.6-1.3 0 0.1-0.2-0.6 0.6 0.6 0-0.5 1.5-1.4 1.5-0.2-0.5-1.1-0.6 0.9 1.4 0.1 0.8-1.8 2.4-0.2-0.1 0.7-1.4-1.1-0.7-0.2-1.7-0.4 0.9 0.4 1.2-1.2-0.3 1.3 0.7 0.1 1.9 0.6 0.1 0.4 2.7-1.2 1.5-2.1 0.6-1.3 1.1-1 0.2-1 0.7-0.3 0.7-2.2 1.3-2.1 2.1-0.3 1.4 2.9 7.7-0.2 2.2-0.5 1.2-0.6 0.2-0.9-0.2-0.4-0.9-0.7-0.4-2-3.3-0.3-0.8 0.4-1.3-0.6-1.1-1.5-1.7-0.8-0.3-2 0.9-1.3-1-1.3-0.5-2.3 0.3-1.7-0.3-1.6 0.2-0.8 0.2 0.4 0.6-0.1 0.8 0.5 0.4-0.4 0.3-0.8-0.3-0.7 0.4-1.5-0.1-1.5-1.1-1.7 0.3-1.4-0.5-3 0.6-1.8 1.5-2 0.9-1.1 0.9-0.4 0.9 0 2.4 0.4 0.7-0.8 1.7-0.6 5.1 1.3 3.6 1.3 1.5 0.5 1.2 0.8 0.9 2.1 0.6 0.8 0.8 4.8-1.1 1.3-0.4 1.3-0.8 0.9-3.4 3.5-1 3-0.1 0.5 0.4-0.1 1-1.1 1.2-0.4 1.2 0.3 0.4-0.8 2.4-0.5-0.5-0.4 0 0 0.3 0.4 0 0 0.5-0.4 0.9 0.2 0.3-0.3 1.9-0.4 0.6-0.4 0-0.4 0.7 0.7 0.4 0.2-0.3 0.8 0.3 1-0.4 1.4 0.3 1.8-0.5 1.1 0.2 0.9-0.2 1.3 0.3 1.9 1.2 0.5 0.5-0.3 0.6 0.2 0.8-0.6 1.5 0.1 2.3-0.4 0.2-0.3 2.4 0.8 1.4 2.4 2.4 0 0.4 1-0.1 0.5 0.5 1-0.1 2.1-0.9 0.7-0.6 3 0.7 1.4 1.2 1 0 1.5-1.4 0.9-0.2 0.3-2.3 1.2-1 1.2 0 0.2-0.4 1.6 0.1 2.3-1.4 1-1 0.7 0.1 0.5 0.6-0.4 1.1-1.2 0.3 0.7 0.9-0.1 1-0.8 1.2 0.7 1.6 0.9-0.2 0.4-1.4-0.6-0.7-0.1-1.5 2.5-0.9-0.3-0.9 0.7-0.6 0.7 1.4 1.4 0 1.3 1.1 0.1 0.7 3.9-0.2 1.2 0.9 1.5 0.2 1.1-0.6 0.1-0.5 4.8-0.1-1.7 0.6 0.7 0.9 1.6 0.2 1.5 0.9 0.4 1.6 1 0 2.1 1.2 1.2 1.3 0.1 1 0.7 0.1 1.9 1.7 2.4 0.4 0.2-0.4 1.6-0.2 2.9 0.8 1.4 0.5 2.2 1.7 0.3 0.8 0.7-0.1 1.6 4.6 1.1 0.3 0 1.4-1.5 1.7 0.6 0.6 3.6 0.3 0 2 1.6-1.3 5.8 1.9 1 1.2-0.4 1.1 2.4-0.6 3.9 1 2.9-0.1 3 1.7 2.6 2.2 1.5 0.6 1.7 0.1 0.7 0.6 1 3.8-0.8 3.3-3.8 4.1-2.7 4-0.5 0-0.6 1.5 0.1 3.7-0.7 4.4-0.7 0.8-0.3 2.7-2.1 2.6-0.3 2.1-1.6 0.8-0.5 1.2-2.2 0-3.1 0.8-1.4 0.9-2.2 0.6-2.4 1.6-1.7 2-0.3 1.4 0.3 1.2-0.3 2-0.5 0.9-1.4 1.1-2.2 3.6-3.1 2.5-0.9 1.9-1.3 1.1-0.9 1.3-2.3 1.1-1.4-0.4-1.1 0.2-1.9-0.8-1.3 0-1.3-1.1-0.1 1.1 2.6 1.7-0.3 1.4 1.2 0.8-0.1 1-1.9 2.6-3 1-4 0.5-2.2-0.2 0.5 1.1-0.5 1.5 0.4 1.1-1.2 0.7-2 0.2-2-0.7-0.7 0.5 0.2 2 1.4 0.6 1.1-0.6 0.6 1-1.9 0.6-1.6 1.3-0.7 3.1-1.9 0-1.6 1-0.6 1.5 2 1.5 1.9 0.4-0.7 1.8-2.3 1.1-1.3 2.3-1.9 0.8-0.8 1 0.7 2 1.3 1.2-2.6-0.1-2.8 1.2-0.3 1.9-3.1-0.6-4.8-2.6-0.6-1.2 0.5-1.2-1-1.3-0.2-3.5 0.8-1.9 2.1-1.5-3-0.6 1.9-1.8 0.7-3.3 2.2 0.7 1.1-4.1-1.4-0.6-0.6 2.5-1.3-0.2 1.3-6.6 1-1.4-0.6-1.9-0.2-2.3 0.9-0.1 2.6-6.4 0.8-3-0.4-3 0.6-1.6-0.3-2.5 1.2-2.4 1.6-12.5-0.1-3.3-0.4-2.8-2.1-1.2-0.1-0.8-4-2-5.1-3.4-0.8-1.7 0.3-0.5-3.7-6.3-3.3-6.4-3-2.1 0.6-0.9-0.9-1.9 0.6-1.4 1.6-1.3 1.1-1.5-0.5-0.9-0.7 1-1.2-0.9 0.4-0.6-0.4-1.8 0.7-0.3 1.2-2.5-0.2-0.8 2.5-1.3-0.3-0.6 0.8-0.1-0.1-1 0.4-0.8 1-0.1 1.6-2.3-0.7-0.5 0.4-1.1-0.5-1.9 0.5-0.5-0.4-1.7-1.4-1.6-0.5-1.1 0.5-0.5-1.8-1.4-0.9 0.1-0.4 0.7-1.3 0.6-0.2 0.4 1 1.1-0.8 0.6-1 0.1-0.3-1.2-0.3 0.3-0.6-0.1-0.4-0.8-1.4-0.4-0.8 0-0.1 0.5-1.3-0.8-0.4-0.4 0.1-0.8-0.5-0.5-1.5-0.6-0.1-0.6-0.6-0.4 0.2 0.6-0.4 0.5-0.5-0.6-0.6-0.2-0.3-0.4 0.3-1.2-0.6-0.3 0.5-0.4-3.9-3.6 0.2-0.3 0.3 0.3 0.2-0.2-0.4-0.6-0.6-0.2-0.2 0.5-1.2 0-1.5-0.6-1.1-0.1-1.6-0.8-1.3-0.1-2-1.2-3.3-2.8-1.6-0.5-1.1 0.1-2.6 1-8.6-3-2.1-1.5-3.2-0.8-0.8-0.9-2.2-1.1-1-1.3-0.5-1 0.7-0.2-0.2-0.5 0.5-0.6 0-0.6-1.6-2.7-1.7-2-2-1.6-1-1.2-1.7-0.9-0.4-0.5 0.3-1.2-2.2-1.4-0.5-1.4-1.1-0.2-2.1-2 0-0.6-1.1-1.5-0.7-1.6 0-0.7-1.4-0.8-0.7 0.1-1.2-0.6-0.3 0.8 0.6 2.5 2.8 2.8 0.2 0.7 0.4-0.1 0.4 1.3 1 1.3 1.3 1 0.6 1.8 1.2 1.8 0.1 1.1 1 0.1 1.5 1.8-0.9 1.1-0.4 0-0.5-1.3-2.7-2.1-1.1-0.5 0.1-1.4-0.3-1.1-2.3-1.5-0.3 0.2-1.7-1-1.2-1.1 0.1-0.2 0.9 0.1 0.7-0.7 0.1-0.9-1.6-1.5-1.1-0.5-2.4-4.2-1.2-2.8-1.3-1.1-0.9-0.3-0.2-0.6-1.2-0.1-0.7-0.5-1.8-0.2-0.5-0.3-0.3-1.1-1.9-2-1.7-2.8 0.1-0.5-2.5-2.3-0.2-1.6-1.1-1.1 0.4-1.7 0-1.7-0.7-1.5 0.8-1.9 0.5-3.6-0.4-2.7-1.2-2.7 0.3-0.4 2.9 0.7 1 1.9 0.5-0.5-0.3-1.7-0.7-1.6-5.6-2.8-3.6-0.9-1.1-1.7 0.3-1.3-2.6-0.8-0.3-1.6-2.4-1.5-0.1-1-1.1-0.8-1.7-0.6-0.6-1.7-2.6-1.7-1.1-1.8-5.1-0.2-2.3-0.6-4.1-2.1-5.4-1.1-2.8 0.2-4-0.9-2.3-0.9-2.3 0.5 0.5 1.3-3.5 0.6-1.7 0.7-2.2 0.4-0.3-1.2 0.9-2 2.1-0.6-0.5-0.5-2.6 1.1-1.4 1.4-2.8 1.4 1.4 1-1.9 1.4-4.1 1.5-0.5 0.8-3.1 1.1-0.7 0.9-2.3 0.9-1.4-0.2-5.5 1.9-3.5 0.6-0.3-0.3 4.2-1.6 2.1-1.1 2.5-0.2 1-0.8 4.7-2.3 0.3-1.6 1-1.1-2.3 0.6-0.6-0.4-1.1 0.8-1.3-1.1-0.6 0.8-0.7-1-2 0.8-1.2 0-0.2-1.2 0.4-0.8-1.3-0.7-2.6 0.4-3.1-1.4 0-1.1-1.5-0.9 0.7-1.2 1.7-1.1 0.7-1 1.6-0.1 1.4 0.3 1.6-1 1.4 0.2 1.6-0.6-0.4-0.9-1.1-0.4 1.4-0.8-1.2 0-2.1 0.5-0.6 0.4-1.6-0.4-2.8 0.2-2.9-0.5-0.9-0.8-2.5-1.1 7.3-1.9 1.6 0-0.3 1 4.2 0-1.6-1.3-2.4-0.7-3.4-1.9-2.7-0.6 1.1-1.1 3.5 0 2.6-0.9 0.4-1 2.1-1 5.7-1.1 1.9 0.2 3-1.1 3.1 0.4 1.4 0.9 0.9-0.4 3.4 0.1-0.1 0.5 3 0.3 2.1-0.2 4.2 0.7 5.4 0.4 2.6-0.3 9 1.4 3.1 0.9 2.1 0.2 1.7-0.8 2.5-0.7 2.9 0.3 3-0.9 3.3-0.5 1.4 0.8 1.5-0.4 0.4-1 1.4 0.2 3.4 1.8 2.6-1.3 0.3 1.5 2.5-0.3 0.7-0.6 2.5 0.1 7.7 1.6 2.7 0.3 2-0.1 2.7 1-2.8 1 3.6 0.4 5.4-0.2 1.7-0.4 2.1 1.2 2.2-1-2-0.8 1.3-0.7 4-0.3 1.6 0.5 2 1.1 2.3-0.2 3.5 0.9 6-0.3-0.2-1.2 1.8-0.4 3.1 0.7-0.1 1.9 1.3-1.6 1.6 0.1 0.9-2-2.1-1.3-2.3-0.8 0.1-2.2 2.4-1.4 2.6 0.3 2 0.9 2.8 2.2-1.8 1ZM305.8 13l 12.5 1.5-3.7 0.8-18.4 0.3 1 0.4 7.1-0.3 6 0.7 3.9-0.6 1.7 0.7-2.2 1.2 5.1-0.7 9.7-0.8 6 0.4 1.1 0.8-8.2 1.4-1.1 0.5-6.4 0.3 4.6 0.1-3.9 2.8 0.1 2.2 2.4 1.3-3.2 0.1-3.3 0.6 3.7 1.1 0.5 1.7-2.1 0.2 2.6 1.7-4.5 0.2 2.3 0.8-0.6 0.7-5.6 0.3 2.5 1.3 0 0.9-4-0.8-1 0.5 2.7 0.5 2.6 1.3 0.8 1.6-3.6 0.4-4-2 0.7 1.4-2.3 1 8 0.2-10.8 3.4-5.8 0.7-2.3 0-2 0.7-2.8 2.1-4.3 1.4-6.9 1.1-1.7 1.2-0.1 1.4-1 1.3-3.2 1.6 0.8 1.6-2 3.6-2.8 0.1-2.9-1.6-4 0-2-1.1-1.3-2-3.5-2.5-1-1.3-0.3-1.8-2.7-1.8 0.7-1.5-1.3-0.7 1.9-2.3 3-0.8 0.8-0.8 0.5-1.6-2.3 0.8-2.9 0.5-2.5-0.6-0.1-1.4 0.8-1 1.8-0.1 4.1 0.6-5.2-2-2 0.3-1.7-0.5 2.3-1.9-1.3-0.7-4-3.5-2.5-0.8 0-0.8-5.3-1.2-4.3-0.2-10.2 0.3-5.8-1.9 9.3-0.8-8.6-0.5-4.5-0.8 0.3-0.8 14.9-1.9 0.8-0.7-5.4-0.7 1.7-0.8 6.9-1.4 2.9-0.2-0.8-0.9 4.7-0.6 12.3-0.3 2.2 0.6 5.3-1.1 11.8 1.6-4.8-1.1 0.3-0.9 6.7-1.2 7 0.1 2.6-0.7 7-0.2Z"/>
+              </g>
+
+              <!-- Reusable Geocoder Logo Lockup (Pin on perspective grid + Geocoder) -->
+              <g id="geocoder-logo">
+                <!-- Perspective Grid -->
+                <polygon points="140,126 220,126 204,102 156,102" fill="rgba(15, 118, 110, 0.08)" stroke="#0F766E" stroke-width="1.25" stroke-linejoin="round" />
+                <line x1="150.6" y1="110" x2="209.4" y2="110" stroke="#0F766E" stroke-width="0.9" stroke-opacity="0.45" />
+                <line x1="145.3" y1="118" x2="214.7" y2="118" stroke="#0F766E" stroke-width="0.9" stroke-opacity="0.45" />
+                <line x1="172" y1="102" x2="166.6" y2="126" stroke="#0F766E" stroke-width="0.9" stroke-opacity="0.45" />
+                <line x1="188" y1="102" x2="193.4" y2="126" stroke="#0F766E" stroke-width="0.9" stroke-opacity="0.45" />
+                <!-- Shadow -->
+                <ellipse cx="180" cy="113" rx="7" ry="2.2" fill="rgba(15, 118, 110, 0.25)" />
+                <!-- Pin -->
+                <path d="M180 65 C170.6 65 163 72.6 163 82 C163 94.5 180 112 180 112 C180 112 197 94.5 197 82 C197 72.6 189.4 65 180 65 Z" fill="#0F766E" />
+                <circle cx="180" cy="82" r="5.5" fill="#F8FAFC" />
+                <!-- Wordmark -->
+                <text x="180" y="156" text-anchor="middle" class="logo-wordmark">Geocoder</text>
+              </g>
+            </defs>
+
+            <!-- Globe Animation -->
+            <g class="globe-group" style="transform-origin: 180px 100px;">
+              <circle cx="180" cy="100" r="54" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+              <g clip-path="url(#globe-clip)">
+                <g class="globe-map-strip">
+                  <g transform="translate(80, 44) scale(0.32)">
+                    <use href="#world-contour" />
+                  </g>
+                  <g transform="translate(310, 44) scale(0.32)">
+                    <use href="#world-contour" />
+                  </g>
+                </g>
+                <!-- Subtle latitude / longitude arcs -->
+                <ellipse cx="180" cy="100" rx="26" ry="54" fill="none" stroke="#E2E8F0" stroke-width="1" />
+                <line x1="126" y1="100" x2="234" y2="100" stroke="#E2E8F0" stroke-width="1" />
+                <line x1="132" y1="74" x2="228" y2="74" stroke="#E2E8F0" stroke-width="0.9" />
+                <line x1="132" y1="126" x2="228" y2="126" stroke="#E2E8F0" stroke-width="0.9" />
+              </g>
+              <circle cx="180" cy="100" r="54" fill="none" stroke="#94A3B8" stroke-width="1.25" />
+
+              <!-- Target lock point -->
+              <circle class="globe-target-ring" cx="188" cy="88" r="10" fill="none" stroke="#0F766E" stroke-width="1.75" style="transform-origin: 188px 88px;" />
+              <circle class="globe-target-dot" cx="188" cy="88" r="4.5" fill="#0F766E" style="transform-origin: 188px 88px;" />
+            </g>
+
+            <!-- Logo Finale -->
+            <g class="logo-lockup">
+              <use href="#geocoder-logo" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="card-footer">
+          <div class="card-meta">
+            <div class="card-title-row">
+              <span class="num">01</span>
+              <h2 class="card-title">Globo orbital</h2>
+            </div>
+            <p class="card-desc">El globo desacelera hasta fijar un punto exacto y transformarse en el sello de Geocoder.</p>
+          </div>
+          <button class="replay-btn" type="button" aria-label="Repetir animación 01">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7" />
+              <path d="M2.5 2.5v3.2h3.2" />
+            </svg>
+            Repetir
+          </button>
+        </div>
+      </article>
+
+      <!-- OPCIÓN 02: BARRIDO DE RADAR -->
+      <article class="card">
+        <div class="stage is-playing" aria-label="Animación 02: Barrido de radar">
+          <svg viewBox="0 0 360 210" role="img" aria-hidden="true">
+            <defs>
+              <linearGradient id="radar-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#0F766E" stop-opacity="0" />
+                <stop offset="100%" stop-color="#0F766E" stop-opacity="0.28" />
+              </linearGradient>
+              <clipPath id="radar-clip">
+                <circle cx="180" cy="104" r="74" />
+              </clipPath>
+            </defs>
+
+            <g class="radar-scene">
+              <!-- Faint world map backdrop inside radar -->
+              <g clip-path="url(#radar-clip)" opacity="0.55">
+                <g transform="translate(88, 50) scale(0.28)">
+                  <use href="#world-contour" />
+                </g>
+              </g>
+
+              <!-- Radar rings -->
+              <circle cx="180" cy="104" r="74" fill="none" stroke="#CBD5E1" stroke-width="1.2" />
+              <circle cx="180" cy="104" r="49" fill="none" stroke="#E2E8F0" stroke-width="1" />
+              <circle cx="180" cy="104" r="24" fill="none" stroke="#E2E8F0" stroke-width="1" />
+              <line x1="106" y1="104" x2="254" y2="104" stroke="#E2E8F0" stroke-width="1" />
+              <line x1="180" y1="30" x2="180" y2="178" stroke="#E2E8F0" stroke-width="1" />
+
+              <!-- Radar sweep wedge -->
+              <g class="radar-sweep">
+                <path d="M180 104 L180 30 A74 74 0 0 1 244 67 Z" fill="url(#radar-grad)" />
+                <line x1="180" y1="104" x2="244" y2="67" stroke="#0F766E" stroke-width="1.5" />
+              </g>
+
+              <!-- Discovered commercial venues (POIs) -->
+              <g class="poi-1" style="transform-origin: 215px 72px;">
+                <circle cx="215" cy="72" r="7" fill="rgba(15, 118, 110, 0.16)" />
+                <circle cx="215" cy="72" r="3.2" fill="#0F766E" />
+              </g>
+              <g class="poi-2" style="transform-origin: 222px 132px;">
+                <circle cx="222" cy="132" r="7" fill="rgba(15, 118, 110, 0.16)" />
+                <circle cx="222" cy="132" r="3.2" fill="#0F766E" />
+              </g>
+              <g class="poi-3" style="transform-origin: 140px 136px;">
+                <circle cx="140" cy="136" r="7" fill="rgba(15, 118, 110, 0.16)" />
+                <circle cx="140" cy="136" r="3.2" fill="#0F766E" />
+              </g>
+              <g class="poi-4" style="transform-origin: 152px 76px;">
+                <circle cx="152" cy="76" r="8" fill="rgba(15, 118, 110, 0.2)" />
+                <circle cx="152" cy="76" r="4" fill="#0F766E" />
+              </g>
+            </g>
+
+            <!-- Logo Finale -->
+            <g class="logo-lockup">
+              <use href="#geocoder-logo" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="card-footer">
+          <div class="card-meta">
+            <div class="card-title-row">
+              <span class="num">02</span>
+              <h2 class="card-title">Barrido de radar</h2>
+            </div>
+            <p class="card-desc">Un haz circular explora el mapa, revela locales cercanos y converge en el logotipo.</p>
+          </div>
+          <button class="replay-btn" type="button" aria-label="Repetir animación 02">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7" />
+              <path d="M2.5 2.5v3.2h3.2" />
+            </svg>
+            Repetir
+          </button>
+        </div>
+      </article>
+
+      <!-- OPCIÓN 03: RUTA ENTRE LOCALES -->
+      <article class="card">
+        <div class="stage is-playing" aria-label="Animación 03: Ruta entre locales">
+          <svg viewBox="0 0 360 210" role="img" aria-hidden="true">
+            <g class="route-scene">
+              <!-- Subtle map grid & world silhouette -->
+              <g opacity="0.4">
+                <g transform="translate(55, 22) scale(0.35)">
+                  <use href="#world-contour" />
+                </g>
+              </g>
+
+              <!-- Route path -->
+              <path
+                class="route-path"
+                d="M92 142 C122 142, 128 76, 166 84 C198 90, 212 138, 254 108"
+                fill="none"
+                stroke="#0F766E"
+                stroke-width="2.25"
+                stroke-linecap="round"
+              />
+
+              <!-- Pin 1 -->
+              <g class="route-pin-1" style="transform-origin: 92px 142px;">
+                <circle cx="92" cy="142" r="8" fill="rgba(15, 118, 110, 0.14)" />
+                <path d="M92 124 C86.5 124 82 128.5 82 134 C82 141 92 150 92 150 C92 150 102 141 102 134 C102 128.5 97.5 124 92 124 Z" fill="#0F766E" />
+                <circle cx="92" cy="134" r="3" fill="#F8FAFC" />
+              </g>
+
+              <!-- Pin 2 -->
+              <g class="route-pin-2" style="transform-origin: 166px 84px;">
+                <circle cx="166" cy="84" r="8" fill="rgba(15, 118, 110, 0.14)" />
+                <path d="M166 66 C160.5 66 156 70.5 156 76 C156 83 166 92 166 92 C166 92 176 83 176 76 C176 70.5 171.5 66 166 66 Z" fill="#0F766E" />
+                <circle cx="166" cy="76" r="3" fill="#F8FAFC" />
+              </g>
+
+              <!-- Pin 3 (destination) -->
+              <g class="route-pin-3" style="transform-origin: 254px 108px;">
+                <circle cx="254" cy="108" r="10" fill="rgba(15, 118, 110, 0.18)" />
+                <path d="M254 86 C247.4 86 242 91.4 242 98 C242 106.5 254 118 254 118 C254 118 266 106.5 266 98 C266 91.4 260.6 86 254 86 Z" fill="#0F766E" />
+                <circle cx="254" cy="98" r="3.6" fill="#F8FAFC" />
+              </g>
+            </g>
+
+            <!-- Logo Finale -->
+            <g class="logo-lockup">
+              <use href="#geocoder-logo" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="card-footer">
+          <div class="card-meta">
+            <div class="card-title-row">
+              <span class="num">03</span>
+              <h2 class="card-title">Ruta entre locales</h2>
+            </div>
+            <p class="card-desc">Un trazo continuo enlaza distintos puntos comerciales hasta anclar la marca final.</p>
+          </div>
+          <button class="replay-btn" type="button" aria-label="Repetir animación 03">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7" />
+              <path d="M2.5 2.5v3.2h3.2" />
+            </svg>
+            Repetir
+          </button>
+        </div>
+      </article>
+
+      <!-- OPCIÓN 04: CRUCE DE COORDENADAS -->
+      <article class="card">
+        <div class="stage is-playing" aria-label="Animación 04: Cruce de coordenadas">
+          <svg viewBox="0 0 360 210" role="img" aria-hidden="true">
+            <g class="coord-scene">
+              <!-- Latitude lines -->
+              <line class="coord-lat" x1="60" y1="55" x2="300" y2="55" stroke="#E2E8F0" stroke-width="1" />
+              <line class="coord-lat" x1="60" y1="80" x2="300" y2="80" stroke="#E2E8F0" stroke-width="1" />
+              <line class="coord-lat" x1="60" y1="105" x2="300" y2="105" stroke="#CBD5E1" stroke-width="1" />
+              <line class="coord-lat" x1="60" y1="130" x2="300" y2="130" stroke="#E2E8F0" stroke-width="1" />
+              <line class="coord-lat" x1="60" y1="155" x2="300" y2="155" stroke="#E2E8F0" stroke-width="1" />
+
+              <!-- Longitude lines -->
+              <line class="coord-lon" x1="90" y1="35" x2="90" y2="175" stroke="#E2E8F0" stroke-width="1" />
+              <line class="coord-lon" x1="135" y1="35" x2="135" y2="175" stroke="#E2E8F0" stroke-width="1" />
+              <line class="coord-lon" x1="180" y1="35" x2="180" y2="175" stroke="#CBD5E1" stroke-width="1" />
+              <line class="coord-lon" x1="225" y1="35" x2="225" y2="175" stroke="#E2E8F0" stroke-width="1" />
+              <line class="coord-lon" x1="270" y1="35" x2="270" y2="175" stroke="#E2E8F0" stroke-width="1" />
+
+              <!-- Active intersecting latitude / longitude -->
+              <line class="coord-crosshair-h" x1="60" y1="105" x2="300" y2="105" stroke="#0F766E" stroke-width="1.5" stroke-dasharray="4 3" />
+              <line class="coord-crosshair-v" x1="180" y1="35" x2="180" y2="175" stroke="#0F766E" stroke-width="1.5" stroke-dasharray="4 3" />
+
+              <!-- Intersection lock -->
+              <circle class="coord-lock" cx="180" cy="105" r="12" fill="none" stroke="#0F766E" stroke-width="1.75" style="transform-origin: 180px 105px;" />
+              <circle cx="180" cy="105" r="4" fill="#0F766E" />
+            </g>
+
+            <!-- Logo Finale -->
+            <g class="logo-lockup">
+              <use href="#geocoder-logo" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="card-footer">
+          <div class="card-meta">
+            <div class="card-title-row">
+              <span class="num">04</span>
+              <h2 class="card-title">Cruce de coordenadas</h2>
+            </div>
+            <p class="card-desc">Líneas de latitud y longitud se interceptan e inclinan en perspectiva para fijar el local.</p>
+          </div>
+          <button class="replay-btn" type="button" aria-label="Repetir animación 04">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7" />
+              <path d="M2.5 2.5v3.2h3.2" />
+            </svg>
+            Repetir
+          </button>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <script>
+    document.querySelectorAll('.replay-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var stage = btn.closest('.card').querySelector('.stage');
+        stage.classList.remove('is-playing');
+        void stage.offsetWidth;
+        stage.classList.add('is-playing');
+      });
+    });
+  </script>
+</body>
+</html>

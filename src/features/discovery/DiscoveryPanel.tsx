@@ -1,7 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 
 import { useAppStore } from '@/app/store'
+import { Icon } from '@/components/ui/icons'
 import { Button, Callout, Field, Select, TextInput } from '@/components/ui/primitives'
+import { isRateLimitError } from '@/domain/services/serviceAvailability'
+import { MapStatusPanel } from '@/features/service-status/MapStatusPanel'
+import { serviceFromError } from '@/features/service-status/presentation'
 import { COUNTRIES } from '@/shared/countries'
 
 /**
@@ -21,6 +25,10 @@ function streetOf(street: string, houseNumber: string): string {
   return `${street} ${houseNumber}`.trim()
 }
 
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many
+}
+
 export function DiscoveryPanel() {
   const sessionCountry = useAppStore((state) => state.country)
   const status = useAppStore((state) => state.discoveryStatus)
@@ -35,6 +43,7 @@ export function DiscoveryPanel() {
   const stopEnrichment = useAppStore((state) => state.stopEnrichment)
   const clearDiscovery = useAppStore((state) => state.clearDiscovery)
 
+  const brandHintId = useId()
   const [brand, setBrand] = useState(DEFAULT_BRAND)
   const [countryCode, setCountryCode] = useState(sessionCountry?.code ?? DEFAULT_COUNTRY_CODE)
   const [savedCount, setSavedCount] = useState<number | null>(null)
@@ -44,6 +53,9 @@ export function DiscoveryPanel() {
   const isEnriching = status === 'enriching'
   const isBusy = isSearching || isEnriching
   const hasResults = query !== null && places.length > 0
+  const showResults = hasResults && !isSearching
+  const enrichmentPercent =
+    progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100)
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -64,42 +76,51 @@ export function DiscoveryPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <form
-        onSubmit={handleSearch}
-        className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
-      >
-        <Field
-          label="Marca"
-          hint="Escrita igual que en OpenStreetMap, con mayúsculas. Ejemplo: Soriana."
-        >
-          <TextInput
-            value={brand}
-            onChange={(event) => {
-              setBrand(event.target.value)
-            }}
-            maxLength={60}
-            required
-          />
-        </Field>
+      <form onSubmit={handleSearch} className="flex min-w-0 flex-col gap-1.5">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+          <Field label="Marca">
+            <TextInput
+              className="h-10"
+              aria-describedby={brandHintId}
+              value={brand}
+              onChange={(event) => {
+                setBrand(event.target.value)
+              }}
+              maxLength={60}
+              autoComplete="off"
+              required
+            />
+          </Field>
 
-        <Field label="País">
-          <Select
-            value={countryCode}
-            onChange={(event) => {
-              setCountryCode(event.target.value)
-            }}
+          <Field label="País">
+            <Select
+              className="h-10"
+              value={countryCode}
+              onChange={(event) => {
+                setCountryCode(event.target.value)
+              }}
+            >
+              {COUNTRIES.map((country) => (
+                <option key={country.code} value={country.code}>
+                  {country.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <Button
+            type="submit"
+            variant={showResults ? 'secondary' : 'primary'}
+            disabled={isBusy}
+            className="h-10 w-full sm:w-auto"
           >
-            {COUNTRIES.map((country) => (
-              <option key={country.code} value={country.code}>
-                {country.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-
-        <Button type="submit" variant="primary" disabled={isBusy}>
-          {isSearching ? 'Buscando...' : 'Buscar en OpenStreetMap'}
-        </Button>
+            <Icon name="search" size={16} />
+            {isSearching ? 'Buscando…' : 'Buscar en OpenStreetMap'}
+          </Button>
+        </div>
+        <p id={brandHintId} className="text-ink-muted text-xs">
+          Escrita igual que en OpenStreetMap, con mayúsculas. Ejemplo: Soriana.
+        </p>
       </form>
 
       {isSearching ? (
@@ -111,29 +132,49 @@ export function DiscoveryPanel() {
       ) : null}
 
       {isEnriching ? (
-        <div className="border-border-subtle flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
-          <p role="status" className="text-sm">
-            Completando direcciones con Nominatim:{' '}
-            <span className="font-semibold tabular-nums">{String(progress.done)}</span> de{' '}
-            {String(progress.total)}. Va a una petición por segundo, así que puede tardar varios
-            minutos.
-          </p>
-          <Button variant="ghost" onClick={stopEnrichment}>
-            Detener
-          </Button>
+        <div className="border-border-subtle bg-surface-muted flex flex-col gap-2 rounded-lg border px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p role="status" className="text-sm">
+              Completando direcciones con Nominatim:{' '}
+              <span className="font-semibold tabular-nums">{String(progress.done)}</span> de{' '}
+              {String(progress.total)}. Va a una petición por segundo, así que puede tardar varios
+              minutos.
+            </p>
+            <Button variant="ghost" onClick={stopEnrichment}>
+              Detener
+            </Button>
+          </div>
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={progress.total}
+            aria-valuenow={progress.done}
+            aria-valuetext={`${String(progress.done)} de ${String(progress.total)} direcciones`}
+            className="bg-surface-sunken h-2 overflow-hidden rounded-full"
+          >
+            <div
+              className="bg-accent h-full transition-all"
+              style={{ width: `${String(enrichmentPercent)}%` }}
+            />
+          </div>
         </div>
       ) : null}
 
       {error ? (
-        <Callout tone="danger">
-          {error}
-          {errorDetail ? (
-            <details className="mt-1 text-xs">
-              <summary className="cursor-pointer">Detalle técnico (cópialo al reportar)</summary>
-              <pre className="mt-1 whitespace-pre-wrap select-all">{errorDetail}</pre>
-            </details>
+        <div className="flex flex-col gap-3">
+          <Callout tone="danger">
+            {error}
+            {errorDetail ? (
+              <details className="mt-1 text-xs">
+                <summary className="cursor-pointer">Detalle técnico (cópialo al reportar)</summary>
+                <pre className="mt-1 font-mono whitespace-pre-wrap select-all">{errorDetail}</pre>
+              </details>
+            ) : null}
+          </Callout>
+          {isRateLimitError(error) ? (
+            <MapStatusPanel compact highlightService={serviceFromError(error) ?? 'overpass'} />
           ) : null}
-        </Callout>
+        </div>
       ) : null}
 
       {savedCount !== null ? (
@@ -151,41 +192,42 @@ export function DiscoveryPanel() {
         </Callout>
       ) : null}
 
-      {hasResults && !isSearching ? (
+      {showResults && query !== null ? (
         <section aria-label="Locales encontrados" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm">
-              <span className="font-semibold tabular-nums">{places.length}</span> local(es) de «
-              {query.brand}» en {query.country.name}.
+              <span className="font-semibold tabular-nums">{places.length}</span>{' '}
+              {plural(places.length, 'local', 'locales')} de «{query.brand}» en {query.country.name}
+              .
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="ghost" onClick={clearDiscovery} disabled={isSaving || isEnriching}>
                 Descartar
               </Button>
               <Button variant="primary" onClick={handleImport} disabled={isSaving || isBusy}>
-                {isSaving ? 'Guardando...' : `Agregar ${String(places.length)} como grupo`}
+                {isSaving ? 'Guardando…' : `Agregar ${String(places.length)} como grupo`}
               </Button>
             </div>
           </div>
 
-          <div className="border-border-subtle max-h-72 overflow-auto rounded-md border">
-            <table className="w-full text-left text-sm">
+          <div className="border-border-subtle max-h-72 overflow-auto rounded-lg border">
+            <table className="w-full min-w-[40rem] text-left text-sm">
               <caption className="sr-only">Locales encontrados en OpenStreetMap</caption>
-              <thead className="bg-surface-muted text-ink-muted sticky top-0 text-xs">
+              <thead className="bg-surface-sunken text-ink-muted sticky top-0 z-10 text-xs">
                 <tr>
-                  <th scope="col" className="px-2.5 py-1.5 font-medium">
+                  <th scope="col" className="px-2.5 py-2 font-medium">
                     Nombre
                   </th>
-                  <th scope="col" className="px-2.5 py-1.5 font-medium">
+                  <th scope="col" className="px-2.5 py-2 font-medium">
                     Dirección
                   </th>
-                  <th scope="col" className="px-2.5 py-1.5 font-medium">
+                  <th scope="col" className="px-2.5 py-2 font-medium">
                     Ciudad
                   </th>
-                  <th scope="col" className="px-2.5 py-1.5 font-medium">
+                  <th scope="col" className="px-2.5 py-2 font-medium">
                     Estado/Departamento
                   </th>
-                  <th scope="col" className="px-2.5 py-1.5 font-medium">
+                  <th scope="col" className="px-2.5 py-2 font-medium">
                     Coordenadas
                   </th>
                 </tr>
@@ -199,7 +241,7 @@ export function DiscoveryPanel() {
                     </td>
                     <td className="px-2.5 py-1.5">{place.components.city || '—'}</td>
                     <td className="px-2.5 py-1.5">{place.components.region || '—'}</td>
-                    <td className="text-ink-muted px-2.5 py-1.5 tabular-nums">
+                    <td className="text-ink-muted px-2.5 py-1.5 font-mono text-xs whitespace-nowrap tabular-nums">
                       {place.latitude.toFixed(5)}, {place.longitude.toFixed(5)}
                     </td>
                   </tr>

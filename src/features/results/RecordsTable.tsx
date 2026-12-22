@@ -1,20 +1,28 @@
 import { useMemo, useState } from 'react'
 
 import { useAppStore } from '@/app/store'
-import { Badge, Button, Callout, Field, Panel, Select, TextInput } from '@/components/ui/primitives'
+import { ScrollableTable } from '@/components/ui/ScrollableTable'
+import { StatusBadge } from '@/components/ui/StatusBadge'
+import {
+  Badge,
+  Button,
+  Callout,
+  EmptyState,
+  Field,
+  Panel,
+  Select,
+  TextInput,
+} from '@/components/ui/primitives'
+import { fieldLabel } from '@/features/column-mapping/fieldLabels'
 import { describeBatch, formatTimestamp, LEGACY_BATCH } from '@/domain/models/batch'
-import { FIELD_LABELS, type NormalizedField } from '@/domain/models/fields'
+import type { NormalizedField } from '@/domain/models/fields'
 import type { EstablishmentRecord } from '@/domain/models/record'
 import { RECORD_STATUSES, STATUS_LABELS } from '@/domain/models/status'
-import { StatusBadge } from '@/components/ui/StatusBadge'
-
 import {
   summarizeValidation,
   validateRecord,
   type ValidationOptions,
 } from '@/domain/rules/validation'
-
-import { ScrollableTable } from '@/components/ui/ScrollableTable'
 
 import { filterRecords } from './filterRecords'
 
@@ -30,6 +38,10 @@ const COLUMNS: readonly NormalizedField[] = [
   'country',
 ]
 
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many
+}
+
 function ValidationCell({
   record,
   options,
@@ -38,16 +50,23 @@ function ValidationCell({
   options: ValidationOptions
 }) {
   const issues = validateRecord(record, options)
-  if (issues.length === 0) return <Badge tone="ok">correcto</Badge>
+  if (issues.length === 0) {
+    return (
+      <Badge tone="ok">
+        <span aria-hidden="true">✓</span> correcto
+      </Badge>
+    )
+  }
 
   const errors = issues.filter((issue) => issue.level === 'error')
   const summary = issues.map((issue) => issue.message).join('\n')
 
   return (
     <Badge tone={errors.length > 0 ? 'danger' : 'warn'} title={summary}>
+      <span aria-hidden="true">{errors.length > 0 ? '✕' : '⚠'}</span>{' '}
       {errors.length > 0
-        ? `${String(errors.length)} error(es)`
-        : `${String(issues.length)} aviso(s)`}
+        ? `${String(errors.length)} ${plural(errors.length, 'error', 'errores')}`
+        : `${String(issues.length)} ${plural(issues.length, 'aviso', 'avisos')}`}
     </Badge>
   )
 }
@@ -64,12 +83,12 @@ function EditableRow({
   const [draft, setDraft] = useState({ ...record.fields })
 
   return (
-    <tr className="bg-accent-soft/40 border-border-subtle border-t">
+    <tr className="bg-accent-soft border-border-subtle border-t">
       <td />
       {COLUMNS.map((field) => (
         <td key={field} className="px-1.5 py-1.5">
           <TextInput
-            aria-label={FIELD_LABELS[field]}
+            aria-label={fieldLabel(field)}
             value={draft[field]}
             onChange={(event) => {
               setDraft((current) => ({ ...current, [field]: event.target.value }))
@@ -207,9 +226,10 @@ export function RecordsTable() {
                   setFilters({ source: event.target.value as typeof filters.source })
                 }}
               >
-                <option value="all">Todos los origenes</option>
+                <option value="all">Todos los orígenes</option>
                 <option value="excel">Excel</option>
                 <option value="manual">Manual</option>
+                <option value="osm">OpenStreetMap</option>
               </Select>
             </Field>
           </div>
@@ -232,7 +252,7 @@ export function RecordsTable() {
             </Field>
           </div>
 
-          <label className="text-ink-muted flex shrink-0 items-center gap-1.5 text-sm whitespace-nowrap">
+          <label className="text-ink-muted flex shrink-0 items-center gap-1.5 py-2 text-sm whitespace-nowrap">
             <input
               type="checkbox"
               checked={filters.onlyWithIssues}
@@ -246,14 +266,18 @@ export function RecordsTable() {
 
         {summary.withErrors > 0 ? (
           <Callout tone="warn">
-            {summary.withErrors} registro(s) con errores y {summary.withWarnings} con avisos. Nada
-            se descarta: corrigelos aqui o mas adelante.
+            {summary.withErrors} {plural(summary.withErrors, 'registro', 'registros')} con{' '}
+            {plural(summary.withErrors, 'error', 'errores')} y {summary.withWarnings} con{' '}
+            {plural(summary.withWarnings, 'aviso', 'avisos')}. Nada se descarta: corrígelos aquí o
+            más adelante.
           </Callout>
         ) : null}
 
         {selected.size > 0 ? (
-          <div className="border-border-subtle bg-surface-muted flex items-center gap-2 rounded-md border px-3 py-2">
-            <span className="text-sm">{selected.size} seleccionado(s)</span>
+          <div className="border-border-subtle bg-surface-muted flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2">
+            <span className="text-sm">
+              {selected.size} {plural(selected.size, 'seleccionado', 'seleccionados')}
+            </span>
             <Button
               variant="danger"
               onClick={() => {
@@ -269,15 +293,16 @@ export function RecordsTable() {
                 setSelected(new Set())
               }}
             >
-              Quitar seleccion
+              Quitar selección
             </Button>
           </div>
         ) : null}
 
         {records.length === 0 ? (
-          <div className="border-border-subtle text-ink-muted rounded-md border border-dashed px-4 py-10 text-center text-sm">
-            Todavia no hay registros. Importa un Excel o crea uno manualmente.
-          </div>
+          <EmptyState
+            title="Todavía no hay registros"
+            hint="Importa un Excel o crea uno manualmente en la sección Datos."
+          />
         ) : (
           <ScrollableTable fill>
             <table className="w-full border-collapse text-sm">
@@ -299,15 +324,15 @@ export function RecordsTable() {
                   </th>
                   {COLUMNS.map((field) => (
                     <th key={field} className="px-2 py-2 text-left font-medium whitespace-nowrap">
-                      {FIELD_LABELS[field]}
+                      {fieldLabel(field)}
                     </th>
                   ))}
                   <th className="px-2 py-2 text-left font-medium whitespace-nowrap">Grupo</th>
                   <th className="px-2 py-2 text-left font-medium whitespace-nowrap">Creado</th>
                   <th className="px-2 py-2 text-left font-medium whitespace-nowrap">Coordenadas</th>
-                  <th className="px-2 py-2 text-left font-medium">Estado</th>
-                  <th className="px-2 py-2 text-left font-medium">Validacion</th>
-                  <th className="px-2 py-2 text-left font-medium">Acciones</th>
+                  <th className="px-2 py-2 text-left font-medium whitespace-nowrap">Estado</th>
+                  <th className="px-2 py-2 text-left font-medium whitespace-nowrap">Validación</th>
+                  <th className="px-2 py-2 text-left font-medium whitespace-nowrap">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -325,7 +350,10 @@ export function RecordsTable() {
                       }}
                     />
                   ) : (
-                    <tr key={record.id} className="border-border-subtle border-t">
+                    <tr
+                      key={record.id}
+                      className="border-border-subtle hover:bg-surface-muted border-t transition-colors"
+                    >
                       <td className="px-2 py-1.5">
                         <input
                           type="checkbox"
@@ -339,7 +367,7 @@ export function RecordsTable() {
                       {COLUMNS.map((field) => (
                         <td
                           key={field}
-                          className="max-w-56 truncate px-2 py-1.5"
+                          className="text-ink max-w-56 truncate px-2 py-1.5"
                           title={record.fields[field]}
                         >
                           {record.fields[field] || <span className="text-ink-muted">—</span>}
@@ -351,12 +379,15 @@ export function RecordsTable() {
                       >
                         {batchLabel(record.batchId)}
                       </td>
-                      <td className="text-ink-muted px-2 py-1.5 text-xs whitespace-nowrap">
+                      <td className="text-ink-muted px-2 py-1.5 text-xs whitespace-nowrap tabular-nums">
                         {formatTimestamp(record.createdAt)}
                       </td>
-                      <td className="px-2 py-1.5 text-xs whitespace-nowrap tabular-nums">
+                      <td className="px-2 py-1.5 text-xs whitespace-nowrap">
                         {record.result ? (
-                          <span title={record.result.matchedAddress}>
+                          <span
+                            className="text-ink font-mono tabular-nums"
+                            title={record.result.matchedAddress}
+                          >
                             {record.result.latitude.toFixed(5)},{' '}
                             {record.result.longitude.toFixed(5)}
                           </span>
@@ -411,7 +442,7 @@ export function RecordsTable() {
 
         {records.length > 0 && visible.length === 0 ? (
           <p className="text-ink-muted text-center text-sm">
-            Ningun registro coincide con los filtros.
+            Ningún registro coincide con los filtros.
           </p>
         ) : null}
 

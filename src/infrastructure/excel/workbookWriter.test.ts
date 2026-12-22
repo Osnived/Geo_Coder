@@ -60,7 +60,7 @@ describe('writeSheetToBlob', () => {
 
 describe('exportFileName', () => {
   it('incluye una marca temporal utilizable como nombre de archivo', () => {
-    const name = exportFileName('geolocator', new Date('2026-03-01T14:30:05.000Z'))
-    expect(name).toBe('geolocator-2026-03-01-14-30-05.xlsx')
+    const name = exportFileName(undefined, new Date('2026-03-01T14:30:05.000Z'))
+    expect(name).toBe('geocoder-2026-03-01-14-30-05.xlsx')
   })
 })

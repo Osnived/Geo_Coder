@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useNavigation } from '@/app/navigationContext'
 import { useAppStore } from '@/app/store'
-import { Button, Callout, EmptyState, Panel } from '@/components/ui/primitives'
+import { Button, Callout, EmptyState } from '@/components/ui/primitives'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { describeBatch } from '@/domain/models/batch'
 import type { EstablishmentRecord } from '@/domain/models/record'
@@ -25,9 +25,9 @@ import { ReviewSummaryBar } from './ReviewSummaryBar'
  * Pantalla de revision y correccion manual (spec secciones 15 y 16).
  *
  * Rediseno: el mapa es el area de trabajo y ocupa lo que sobra de la pantalla.
- * A la izquierda, filtros y cola agrupada por origen; arriba, un resumen de dos
- * lineas; abajo, el detalle en pestanas de alto fijo. Nada de esto desplaza la
- * pagina: cada bloque se desplaza por dentro.
+ * A la izquierda, la cola agrupada por origen; arriba, una cabecera compacta
+ * con la accion principal contextual; abajo, el detalle en pestanas de alto
+ * fijo. Nada de esto desplaza la pagina: cada bloque se desplaza por dentro.
  */
 
 /** Centro por defecto cuando no hay ninguna coordenada: Bogota. */
@@ -89,12 +89,27 @@ export function ReviewPanel() {
     return batch ? describeBatch(batch) : (selected?.batchId ?? '')
   }, [batches, selected])
 
+  /** Pill de la cabecera: grupo activo y registros por decidir que le quedan. */
+  const groupPill = useMemo(() => {
+    if (records.length === 0) return ''
+    if (filters.groupId === 'all') {
+      const toDecide = records.filter(needsReview).length
+      return `Todos los grupos · ${String(toDecide)} por decidir`
+    }
+    const batch = batches.find((entry) => entry.id === filters.groupId)
+    const name = batch ? describeBatch(batch) : filters.groupId
+    const toDecide = records.filter(
+      (record) => record.batchId === filters.groupId && needsReview(record),
+    ).length
+    return `${name} · ${String(toDecide)} por decidir`
+  }, [records, batches, filters.groupId])
+
   /** True si ese candidato es el que esta puesto ahora mismo en el registro. */
   const isChosenPoint = (latitude: number, longitude: number): boolean =>
     result !== null && latitude === result.latitude && longitude === result.longitude
 
   /**
-   * Todos los candidatos van al mapa, numerados igual que en la lista, para
+   * Todos los candidatos van al mapa, numerados igual que en el detalle, para
    * poder emparejar cada ficha con su chincheta. El resaltado marca el que se
    * esta mirando: el previsualizado, o el actual si no hay ninguno.
    */
@@ -111,6 +126,7 @@ export function ReviewPanel() {
         label: chosen ? `${label} — actual` : label,
         detail: `${candidate.matchedAddress} · ${String(Math.round(candidate.confidence * 100))}%`,
         selected: previewIndex === null ? chosen : previewIndex === index,
+        badge: String(index + 1),
       }
     })
 
@@ -129,6 +145,7 @@ export function ReviewPanel() {
         label: result.matchedName || 'Resultado actual',
         detail: result.matchedAddress,
         selected: previewIndex === null,
+        badge: String(fromCandidates.length + 1),
       },
       ...fromCandidates,
     ]
@@ -160,112 +177,123 @@ export function ReviewPanel() {
     ? { latitude: result.latitude, longitude: result.longitude }
     : FALLBACK_CENTER
 
+  const updateFilters = (changes: Partial<ReviewFilters>) => {
+    setFilters((current) => ({ ...current, ...changes }))
+  }
+
   if (records.length === 0) {
     return (
-      <Panel fill title="Revision">
-        <EmptyState
-          title="Todavia no hay registros que revisar"
-          hint="Carga datos y geocodificalos primero."
-        />
-        <div className="mt-3">
-          <Button
-            variant="primary"
-            onClick={() => {
-              go('data')
-            }}
-          >
-            Ir a Datos
-          </Button>
+      <div className="relative flex flex-col gap-4 lg:min-h-0 lg:flex-1">
+        <ReviewSummaryBar summary={summary} />
+        <div className="border-border-subtle bg-surface flex flex-1 flex-col items-center justify-center rounded-xl border p-6">
+          <div className="w-full max-w-xl">
+            <EmptyState
+              title="Todavía no hay registros que revisar"
+              hint="Carga datos y procésalos primero."
+            />
+            <div className="mt-4 flex justify-center">
+              <Button
+                variant="primary"
+                onClick={() => {
+                  go('data')
+                }}
+              >
+                Ir a Datos
+              </Button>
+            </div>
+          </div>
         </div>
-      </Panel>
+      </div>
     )
   }
 
   return (
-    <div className="relative flex flex-col gap-3 lg:min-h-0 lg:flex-1">
-      <ReviewSummaryBar summary={summary} />
+    <div className="relative flex flex-col gap-4 lg:min-h-0 lg:flex-1">
+      <ReviewSummaryBar
+        summary={summary}
+        groupLabel={groupPill}
+        actions={
+          selected ? (
+            <>
+              {result ? (
+                <>
+                  <Button variant="primary" onClick={() => void acceptResult(selected.id)}>
+                    <span aria-hidden="true">✓</span> Aceptar
+                  </Button>
+                  <Button variant="danger" onClick={() => void rejectResult(selected.id)}>
+                    <span aria-hidden="true">✕</span> Rechazar
+                  </Button>
+                </>
+              ) : null}
+              <Button
+                variant={result ? 'secondary' : 'primary'}
+                aria-pressed={pickMode}
+                onClick={() => {
+                  setPickMode(!pickMode)
+                }}
+              >
+                {pickMode ? 'Cancelar marcado' : 'Marcar en el mapa'}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={geocoding.isRunning}
+                onClick={() => void runGeocoding([selected.id])}
+              >
+                Buscar de nuevo
+              </Button>
+              {nextPending ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSelectedId(nextPending.id)
+                  }}
+                  title={displayName(nextPending)}
+                >
+                  Siguiente pendiente →
+                </Button>
+              ) : null}
+            </>
+          ) : null
+        }
+      />
 
-      <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[300px_minmax(0,1fr)]">
         <aside
-          aria-label="Cola de revision"
-          // Apilada tiene un alto propio acotado; en ancho, el de su columna.
-          className="border-border-subtle bg-surface flex max-h-[26rem] min-h-0 flex-col overflow-hidden rounded-lg border px-3 py-3 lg:max-h-none"
+          aria-label="Cola de revisión"
+          className="border-border-subtle bg-surface flex max-h-[24rem] min-h-0 flex-col overflow-hidden rounded-xl border p-3 lg:max-h-none"
         >
           <ReviewQueueList
             queue={queue}
             filters={filters}
-            onFiltersChange={(changes) => {
-              setFilters((current) => ({ ...current, ...changes }))
-            }}
+            onFiltersChange={updateFilters}
             selectedId={selectedId}
             onSelect={setSelectedId}
           />
         </aside>
 
         {selected ? (
-          <div className="flex flex-col gap-3 lg:min-h-0">
-            {/* Cabecera de accion: quien es y que se puede hacer con el. */}
-            <div className="border-border-subtle bg-surface flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
-              <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                  <span className="truncate">{displayName(selected)}</span>
-                  <StatusBadge
-                    status={selected.status}
-                    {...(result ? { confidence: result.confidence } : {})}
-                  />
-                </p>
-                <p className="text-ink-muted truncate text-xs">{groupLabel}</p>
+          <div className="flex flex-col gap-4 lg:min-h-0">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h2 className="text-ink truncate text-sm font-semibold">{displayName(selected)}</h2>
+                <StatusBadge
+                  status={selected.status}
+                  {...(result ? { confidence: result.confidence } : {})}
+                />
               </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {result ? (
-                  <>
-                    <Button variant="primary" onClick={() => void acceptResult(selected.id)}>
-                      <span aria-hidden="true">✓</span> Aceptar
-                    </Button>
-                    <Button variant="danger" onClick={() => void rejectResult(selected.id)}>
-                      <span aria-hidden="true">✕</span> Rechazar
-                    </Button>
-                  </>
-                ) : null}
-                <Button
-                  variant={pickMode ? 'primary' : 'secondary'}
-                  aria-pressed={pickMode}
-                  onClick={() => {
-                    setPickMode(!pickMode)
-                  }}
-                >
-                  {pickMode ? 'Cancelar marcado' : 'Marcar en el mapa'}
-                </Button>
-                <Button
-                  disabled={geocoding.isRunning}
-                  onClick={() => void runGeocoding([selected.id])}
-                >
-                  Buscar de nuevo
-                </Button>
-                {nextPending ? (
-                  <Button
-                    onClick={() => {
-                      setSelectedId(nextPending.id)
-                    }}
-                    title={displayName(nextPending)}
-                  >
-                    Siguiente pendiente →
-                  </Button>
-                ) : null}
-              </div>
+              <p className="text-ink-muted truncate text-xs">{groupLabel}</p>
             </div>
 
             {pickMode ? (
               <Callout tone="accent">
-                Haz clic en el mapa para fijar las coordenadas. Quedara marcado como verificado
+                Haz clic en el mapa para fijar las coordenadas. Quedará marcado como verificado
                 manualmente.
               </Callout>
             ) : null}
 
             {!needsReview(selected) && result ? (
               <Callout tone="ok">
-                Este registro ya esta resuelto. Sigue a la vista para que puedas comprobarlo o
+                Este registro ya está resuelto. Sigue a la vista para que puedas comprobarlo o
                 cambiarlo; pasa al siguiente cuando quieras.
               </Callout>
             ) : null}
@@ -277,7 +305,7 @@ export function ReviewPanel() {
                 // estira dentro de este contenedor. El alto minimo es lo que lo
                 // salva en apilado, donde no queda espacio que repartir y el
                 // mapa se dibujaba con 0 px de alto.
-                'flex min-h-72 flex-col rounded-md lg:min-h-0 lg:flex-1',
+                'flex min-h-72 flex-col rounded-xl lg:min-h-0 lg:flex-1',
                 pickMode && 'ring-accent ring-2',
               )}
             >
@@ -313,12 +341,14 @@ export function ReviewPanel() {
             />
           </div>
         ) : (
-          <Panel fill title="Sin seleccion">
-            <EmptyState
-              title="No hay nada seleccionado"
-              hint="Quita algun filtro para ver mas registros."
-            />
-          </Panel>
+          <div className="border-border-subtle bg-surface flex flex-col items-center justify-center rounded-xl border p-6">
+            <div className="w-full max-w-xl">
+              <EmptyState
+                title="No hay nada seleccionado"
+                hint="Ningún registro coincide con los filtros actuales. Prueba a quitar alguno."
+              />
+            </div>
+          </div>
         )}
       </div>
     </div>

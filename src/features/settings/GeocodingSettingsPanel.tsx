@@ -40,7 +40,7 @@ export function GeocodingSettingsPanel() {
     !Number.isFinite(parsedPercentage) ||
     parsedPercentage < MIN_SUCCESS_PERCENTAGE ||
     parsedPercentage > MAX_SUCCESS_PERCENTAGE
-      ? `Escribe un numero entre ${String(MIN_SUCCESS_PERCENTAGE)} y ${String(MAX_SUCCESS_PERCENTAGE)}.`
+      ? `Escribe un número entre ${String(MIN_SUCCESS_PERCENTAGE)} y ${String(MAX_SUCCESS_PERCENTAGE)}.`
       : null
 
   const retriesError =
@@ -48,7 +48,7 @@ export function GeocodingSettingsPanel() {
     !Number.isFinite(parsedRetries) ||
     parsedRetries < 0 ||
     parsedRetries > MAX_ALLOWED_RETRIES
-      ? `Escribe un numero entre 0 y ${String(MAX_ALLOWED_RETRIES)}.`
+      ? `Escribe un número entre 0 y ${String(MAX_ALLOWED_RETRIES)}.`
       : null
 
   const dirty =
@@ -67,13 +67,13 @@ export function GeocodingSettingsPanel() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-ink-muted text-xs">
-        Al terminar de procesar todos los registros se mide el porcentaje de exito. Si queda por
-        debajo del minimo, se reintentan <strong>solo</strong> los que no obtuvieron resultado.
+        Al terminar de procesar todos los registros se mide el porcentaje de éxito. Si queda por
+        debajo del mínimo, se reintentan <strong>solo</strong> los que no obtuvieron resultado.
       </p>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
-          label="Porcentaje minimo de exito"
+          label="Porcentaje mínimo de éxito"
           hint={`Por defecto ${String(DEFAULT_RETRY_SETTINGS.minimumSuccessPercentage)}%. Rango ${String(MIN_SUCCESS_PERCENTAGE)}-${String(MAX_SUCCESS_PERCENTAGE)}.`}
           error={percentageError}
           htmlFor="minimo-exito"
@@ -90,7 +90,7 @@ export function GeocodingSettingsPanel() {
                 setPercentage(event.target.value)
                 setSaved(false)
               }}
-              className="border-border-subtle bg-surface text-ink w-24 rounded-md border px-2.5 py-1.5 text-sm tabular-nums"
+              className="border-border-strong bg-surface text-ink focus:border-accent w-24 rounded-lg border px-3 py-2 text-sm tabular-nums"
             />
             <span className="text-ink-muted text-sm" aria-hidden="true">
               %
@@ -99,7 +99,7 @@ export function GeocodingSettingsPanel() {
         </Field>
 
         <Field
-          label="Maximo de reintentos"
+          label="Máximo de reintentos"
           hint={`Por defecto ${String(DEFAULT_RETRY_SETTINGS.maxRetries)}. Con 0 no se reintenta.`}
           error={retriesError}
         >
@@ -113,7 +113,7 @@ export function GeocodingSettingsPanel() {
               setMaxRetries(event.target.value)
               setSaved(false)
             }}
-            className="border-border-subtle bg-surface text-ink w-24 rounded-md border px-2.5 py-1.5 text-sm tabular-nums"
+            className="border-border-strong bg-surface text-ink focus:border-accent w-24 rounded-lg border px-3 py-2 text-sm tabular-nums"
           />
         </Field>
       </div>
@@ -124,16 +124,17 @@ export function GeocodingSettingsPanel() {
           disabled={percentageError !== null || retriesError !== null || !dirty}
           onClick={handleSave}
         >
-          Guardar configuracion
+          Guardar configuración
         </Button>
         {dirty ? null : (
           <span className="text-ink-muted text-xs">
-            Activo: minimo {retry.minimumSuccessPercentage}% · hasta {retry.maxRetries} reintento(s)
+            Activo: mínimo {retry.minimumSuccessPercentage}% · hasta {retry.maxRetries}{' '}
+            {retry.maxRetries === 1 ? 'reintento' : 'reintentos'}
           </span>
         )}
       </div>
 
-      {saved && !dirty ? <Callout tone="ok">Configuracion guardada.</Callout> : null}
+      {saved && !dirty ? <Callout tone="ok">Configuración guardada.</Callout> : null}
     </div>
   )
 }

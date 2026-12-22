@@ -1,9 +1,31 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'
+
+import {
+  resetOverpassStatusFetcherForTests,
+  setOverpassStatusFetcherForTests,
+} from '@/infrastructure/services/overpassStatus'
+import { resetServiceUsageTrackerForTests } from '@/infrastructure/services/serviceUsageTracker'
 
 // Con `globals: false` Testing Library no registra su limpieza automatica.
 afterEach(cleanup)
+
+/**
+ * El contador de cupo y la comprobacion de estado son globales. Se reinician
+ * antes de cada test para que ningun test herede esperas ni haga red real.
+ */
+beforeEach(() => {
+  resetServiceUsageTrackerForTests()
+  setOverpassStatusFetcherForTests(() =>
+    Promise.resolve(new Response('2 slots available now.', { status: 200 })),
+  )
+})
+
+afterEach(() => {
+  resetServiceUsageTrackerForTests()
+  resetOverpassStatusFetcherForTests()
+})
 
 /**
  * jsdom no implementa `Blob.prototype.arrayBuffer`, que si existe en todos los

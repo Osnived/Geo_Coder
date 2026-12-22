@@ -1,8 +1,8 @@
-# Geolocator
+# Geocoder
 
-Aplicación web **local** para geolocalizar y enriquecer registros de establecimientos comerciales a partir de Excel o de ingreso manual.
+Aplicación web para ubicar establecimientos comerciales en OpenStreetMap, revisar los casos dudosos sobre un mapa y exportar los resultados a Excel.
 
-Los 10 MVP del plan están implementados: importación, mapeo, entrada manual, construcción de consultas, geocodificación, scoring, cache, mapa, revisión manual, exportación, proveedor de respaldo y una capa de IA opcional.
+La interfaz está diseñada para ser minimalista y fácil de entender: una acción principal por pantalla, mucho espacio en blanco y estados que combinan **símbolo + color + texto**.
 
 ---
 
@@ -11,8 +11,20 @@ Los 10 MVP del plan están implementados: importación, mapeo, entrada manual, c
 - Node.js 20 o superior (probado con 24.16).
 - Un navegador moderno.
 - Conexión a internet para consultar los geocodificadores.
+- Una cuenta del proyecto Supabase compartido con acceso activo a Geocoder.
 
-No hace falta servidor propio, base de datos ni cuenta de ningún proveedor de pago.
+## Configuración
+
+Copia `.env.example` a `.env.local` y completa las dos variables públicas del proyecto Supabase:
+
+```bash
+VITE_SUPABASE_URL=...
+VITE_SUPABASE_PUBLISHABLE_KEY=...
+```
+
+Son las únicas variables que usa la aplicación. Nunca se debe usar una clave `service_role` en el frontend.
+
+El proyecto Supabase es compartido con otras aplicaciones. Tener una cuenta no basta: el acceso se comprueba contra la tabla `geocoder.members` (`user_id`, `role` y `is_active`). Las cuentas y los permisos se crean y administran desde el servidor; la aplicación no permite registro ni recuperación de contraseña.
 
 ## Puesta en marcha
 
@@ -32,7 +44,7 @@ Abre `http://localhost:5173`.
 | -------------------- | --------------------------------------------------- |
 | `npm run dev`        | Servidor de desarrollo con recarga en caliente      |
 | `npm run build`      | Compilación de producción en `dist/`                |
-| `npm run preview`    | Sirve `dist/` para revisar la build                 |
+| `npm run preview`    | Sirve `dist/` para revisar la compilación           |
 | `npm test`           | Tests con Vitest                                    |
 | `npm run test:watch` | Tests en modo watch                                 |
 | `npm run lint`       | ESLint                                              |
@@ -42,34 +54,85 @@ Abre `http://localhost:5173`.
 
 ## Cómo se usa
 
-La navegación está en una **barra lateral** a la izquierda y sigue el flujo real del trabajo:
+Sin sesión solo se ven la **página de inicio** y el **inicio de sesión**. Al entrar, la primera pantalla es **Métricas**.
+
+La barra lateral sigue el flujo real del trabajo:
 
 ```text
-Flujo         Datos · Procesamiento · Revisión · Exportar
+Flujo         Métricas · Buscar · Datos · Procesamiento · Revisión · Exportar
 Herramientas  Mapa · Ajustes
 ```
 
-Cada entrada lleva el recuento de lo que queda por hacer en esa etapa. El selector de país vive abajo del todo. En pantallas estrechas la barra se pliega detrás de un botón.
+Cada entrada lleva el recuento de lo que queda por hacer en esa etapa. El selector de país está arriba en la barra lateral y el cierre de sesión en su pie. En pantallas estrechas la barra se pliega detrás de un botón.
 
-### 1. Datos
+### Inicio y sesión
 
-Todo el ingreso de información ocurre aquí, sin cambiar de pantalla. Dos pestañas eligen el método:
+- Página pública con la explicación de la herramienta y un único botón **Iniciar sesión**.
+- Inicio de sesión con correo y contraseña. No hay registro público.
+- Tras iniciar sesión con correo y contraseña se muestra a pantalla completa el globo orbital durante un ciclo (unos 1,5 s); se puede saltar con clic, Escape o Enter y con `prefers-reduced-motion` se entra directo. Los datos se cargan por debajo. Al recargar con la sesión guardada se ve el esqueleto de siempre, sin repetir la animación.
+- Al terminar la animación aparece arriba a la derecha, una vez por inicio de sesión, el aviso «¡Bienvenido a Geocoder!» con el correo del usuario. Se cierra solo a los 5 s (en pausa mientras el ratón o el foco estén encima) o con **Cerrar**.
+- Si la cuenta no tiene una fila activa en `geocoder.members`, se cierra la sesión y se explica que no tiene acceso.
+- La sesión sobrevive a recargar la página.
+- Códigos de error de autenticación:
 
-- **Carga masiva** — `.xlsx`, `.xlsm`, `.csv` o `.tsv`. Elige la hoja, confirma cuál fila trae los encabezados, revisa la vista previa y corrige el mapeo de columnas. La detección automática es siempre una sugerencia.
+| Código        | Qué significa                                                              |
+| ------------- | -------------------------------------------------------------------------- |
+| `AUTH-CRED`   | Correo o contraseña incorrectos                                            |
+| `AUTH-ACCESO` | La cuenta no es miembro activo de Geocoder                                 |
+| `AUTH-RED`    | No se pudo conectar con el servicio de autenticación                       |
+| `AUTH-CONFIG` | Faltan variables de entorno o el schema `geocoder` no está expuesto (`PGRST106`) |
 
-  ¿No sabes cómo estructurar el archivo? El botón **Descargar plantilla** genera un `.xlsx` con los encabezados que la aplicación reconoce sola, tres filas de ejemplo y una hoja de instrucciones. También está en [`public/samples/plantilla-geolocator.xlsx`](public/samples/plantilla-geolocator.xlsx).
+### Métricas
 
-  **Si al archivo le falta el cliente o el tipo de establecimiento**, el paso de mapeo te deja escribirlo una vez para toda la carga. Es el caso típico: un Excel de tiendas de una sola cadena no repite el nombre de la cadena en cada fila. Solo rellena los huecos —nunca pisa el valor que sí trae una fila— y las columnas originales del archivo no se tocan. Merece la pena: el cliente pesa un 20 % en la puntuación de la búsqueda.
+Primera pantalla tras iniciar sesión. Se calcula a partir de los registros reales:
+
+- registros cargados, **confirmados** (% de `FOUND` + `MANUALLY_VERIFIED`), **con coordenadas** (% con resultado, aunque falte revisarlo), **dudosos por revisar** (`LOW_CONFIDENCE` + `NEEDS_REVIEW`) y no encontrados;
+- distribución por estado;
+- resultado por grupo, con confirmados y con coordenadas por separado;
+- errores recientes agrupados por código, a partir de los intentos fallidos guardados en los registros y del último fallo de búsqueda de la sesión.
+
+Los conceptos **confirmados** y **con coordenadas** son distintos: un resultado dudoso puede tener coordenadas sin estar confirmado. En Revisión y en la barra lateral, el recuento «por decidir» incluye también los no encontrados y los que dieron error.
+
+Con cero registros se muestra un estado vacío que indica el primer paso: cargar datos.
+
+Incluye siempre el panel **Estado de los mapas**, con la disponibilidad y el consumo diario de Nominatim, Photon y Overpass. Para cada servicio muestra `Consultas hoy: N de M · te quedan R`, una barra, el contador local de este navegador y cuándo vuelve a estar disponible (hora local y cuenta atrás si está en espera). El límite diario es un **límite de referencia de la app**, no un cupo del proveedor: el proveedor puede limitar antes porque cuenta por red y no por esta app.
+
+- Por defecto: 1.000 consultas al día por servicio. Se pueden cambiar en **Ajustes**.
+- El contador persiste en este navegador y solo cuenta peticiones reales: los aciertos de caché no gastan cupo.
+- Al agotar el límite diario, la app deja de enviar peticiones a ese servicio hasta la medianoche local.
+- Un `429` con `Retry-After` legible usa ese tiempo exacto; si no viene o CORS lo oculta, se muestra una espera **estimada** (60 s, duplicando hasta 15 min si se repite) y se avisa de que un bloqueo por abuso puede durar más.
+- La comprobación del estado de Overpass (`https://overpass-api.de/api/status`) solo se hace al abrir el panel o al pulsar **Comprobar**, nunca en bucle. Un `502`/`504` deja Overpass como **saturado, sin hora conocida**.
+- Mientras un servicio está en espera no se le envían peticiones y se usa el respaldo si está configurado. En **Procesamiento** se avisa antes de empezar si los registros pendientes no caben en lo que queda hoy de Nominatim.
+
+### Buscar (búsqueda rápida)
+
+Pantalla para buscar una **cadena** o un **local concreto** sin cargar archivos ni pasar por Procesamiento. Se elige país (obligatorio), ciudad opcional y se pulsa **Buscar**; no se consulta nada mientras se escribe.
+
+- **Cadena**: primero se buscan todos los locales de la marca en Overpass. Si Overpass falla o no devuelve resultados, se busca por nombre en Nominatim acotado al país (`countrycodes`) y, si tampoco, en Photon filtrando por país. En esos casos se avisa de que **la lista puede estar incompleta**.
+- **Local concreto**: Nominatim por nombre y, como respaldo, Photon; los resultados se ordenan del más parecido al menos.
+- Los resultados se ven en lista y en mapa, con nombre, dirección, ciudad, coordenadas en monoespaciada (con botón **Copiar**) y fuente (`Overpass`, `Nominatim` o `Photon`, sobre OpenStreetMap).
+- Con los resultados seleccionados, **Guardar como grupo** los incorpora al flujo normal (Datos, Métricas, Mapa, Revisión y Exportar) como registros de OpenStreetMap, con su atribución ODbL.
+- Respeta el limitador, la caché, los límites diarios de referencia y los códigos de error existentes.
+
+### Datos
+
+Todo el ingreso de información ocurre aquí, sin cambiar de pantalla. Tres pestañas eligen el método:
+
+- **Subir archivo** — `.xlsx`, `.xlsm`, `.csv` o `.tsv`. Elige la hoja, confirma cuál fila trae los encabezados, revisa la vista previa y corrige el mapeo de columnas. La detección automática es siempre una sugerencia.
+
+  ¿No sabes cómo estructurar el archivo? El botón **Descargar plantilla (.xlsx)** —siempre visible antes y después de elegir archivo— genera un `.xlsx` con los encabezados que la aplicación reconoce sola, tres filas de ejemplo y una hoja de instrucciones. También está en [`public/samples/plantilla-geocoder.xlsx`](public/samples/plantilla-geocoder.xlsx).
+
+  **Si al archivo le falta el cliente o el tipo de establecimiento**, el paso de mapeo deja escribirlo una vez para toda la carga. Solo rellena los huecos —nunca pisa el valor que sí trae una fila— y las columnas originales del archivo no se tocan. El cliente pesa un 20 % en la puntuación de la búsqueda.
 
 - **Ingreso manual** — registros a mano, que producen exactamente el mismo modelo que los importados.
 
-  **Ciudad y departamento se autocompletan**, acotados al país que tengas fijado. Escribe `barran` con Colombia y te ofrece Barranquilla (Atlántico), Barrancas (La Guajira), Barranca de Upía (Meta)… Al elegir una ciudad **se rellena su departamento**, que es lo que de verdad ahorra tiempo: nadie se sabe de memoria a qué departamento pertenece cada municipio.
+  **Ciudad y departamento se autocompletan**, acotados al país que tengas fijado. Escribe `barran` con Colombia y te ofrece Barranquilla (Atlántico), Barrancas (La Guajira), Barranca de Upía (Meta)… Al elegir una ciudad **se rellena su departamento**. Siguen siendo campos de texto normales: si no hay internet, se avisa y se escribe a mano.
 
-  Siguen siendo campos de texto normales: OpenStreetMap no conoce todos los municipios, así que puedes escribir el que falte. Si no hay internet, se avisa y se escribe a mano.
+  El código postal no se sugiere: una ciudad tiene cientos de códigos postales. Se rellena solo al geocodificar una dirección concreta.
 
-  El código postal no se sugiere, y no es un olvido: una ciudad tiene cientos de códigos postales y no hay ninguno que proponer. Se rellena solo al geocodificar una dirección concreta.
+- **Descubrir locales de una marca** — busca locales de una marca en OpenStreetMap mediante Overpass, completa direcciones con geocodificación inversa y permite guardarlos como un grupo nuevo.
 
-A la derecha, **Registros ingresados**: lo que acabas de cargar aparece ahí en el momento, agrupado por origen.
+Debajo están los **grupos cargados** y la **configuración de geocodificación** plegable.
 
 #### Grupos
 
@@ -81,80 +144,52 @@ Todo registro pertenece a un **grupo**, que dice de dónde salió:
 | Después, `clientes_cartagena.xlsx` con 320 | `clientes_cartagena.xlsx` · 320 registros, **aparte** |
 | Una tanda de 20 escritos a mano            | `Manual — 31/08/2026 08:45` · 20 registros            |
 
-Cada archivo que cargas forma su propio grupo, incluso si es el mismo archivo dos veces. Los registros que escribes a mano seguidos van todos al mismo grupo; **Cerrar grupo** termina la tanda para que la siguiente forme otro.
+Cada archivo que cargas forma su propio grupo, incluso si es el mismo archivo dos veces. Los registros escritos a mano seguidos van al mismo grupo; **Cerrar grupo** termina la tanda para que la siguiente forme otro.
 
-Cada tarjeta de grupo muestra el origen, el nombre, la cantidad, la fecha y en qué estado va su procesamiento. **Ver registros** abre la tabla completa ya filtrada por ese grupo, y **Borrar grupo** se lleva el grupo con todos sus registros.
+Cada grupo muestra su origen, nombre, cantidad, fecha y estado. **Ver** abre la tabla completa ya filtrada por ese grupo y **Borrar grupo** elimina el grupo con todos sus registros.
 
 #### Configuración de geocodificación
-
-En la misma pantalla, porque se decide con los datos delante:
 
 | Ajuste                     | Por defecto | Para qué                                        |
 | -------------------------- | ----------- | ----------------------------------------------- |
 | Porcentaje mínimo de éxito | 40 %        | Por debajo de esto se reintenta automáticamente |
 | Máximo de reintentos       | 3           | Vueltas extra, después de la pasada inicial     |
 
-Acepta cualquier valor de 0 a 100 y de 0 a 10 reintentos, con validación. Se guarda y sobrevive a recargar la página.
+Acepta valores de 0 a 100 y de 0 a 10 reintentos, con validación. Se guarda y sobrevive a recargar la página.
 
-### 2. Procesamiento
+### Procesamiento
 
-Muestra **exactamente** qué se va a consultar, registro por registro, antes de gastar una sola petición. Desde aquí se lanza la geocodificación, se detiene y se retoma.
+Muestra el avance en tiempo real y el plan de consultas:
 
-Cuando termina la pasada inicial de **todos** los registros, se mide el porcentaje de éxito. Si queda por debajo del mínimo, se reintentan solo los que no obtuvieron resultado y se vuelve a medir:
+- barra de progreso, porcentaje de éxito con el mínimo configurado, tiempo transcurrido, tiempo restante estimado, ritmo e historial de vueltas; el ritmo solo se muestra cuando la vuelta lleva al menos 2 s, para no inventar cifras con vueltas resueltas desde la caché;
+- registro en curso con su propio contador;
+- consultas recientes con nombre, dirección, estado y coordenadas reales;
+- botón para iniciar, detener o reintentar, usar Photon como respaldo, ver la caché y vaciarla.
 
-```text
-Resultado inicial: 35 %
-El resultado quedó por debajo del mínimo configurado (40 %).
-Reintentando… intento 1 de 3
+Cuando termina la pasada inicial de **todos** los registros, se mide el porcentaje de éxito. Si queda por debajo del mínimo, se reintentan solo los que no obtuvieron resultado y se vuelve a medir. Un registro que ya obtuvo candidato no se vuelve a pedir: la consulta sería idéntica y el proveedor devolvería lo mismo. Esos casos se resuelven en Revisión.
 
-Resultado: 48 %
-✓ Se alcanzó el porcentaje mínimo.
-```
+### Revisión
 
-**Mientras corre hay reloj**, porque con Nominatim a una consulta por segundo un lote grande son minutos u horas:
-
-```text
-Consultando  Éxito San Antonio  0:05
-
-TRANSCURRIDO   RESTANTE        RITMO
-0:21           ~0:35           8.5
-               estimado        registros/min
-```
-
-El tiempo restante se calcula con el ritmo real de esa ejecución, no con un número fijo, así que se corrige a sí mismo; va etiquetado como estimación porque lo es. El registro que se está consultando lleva su propio contador y se marca en amarillo pasados 15 segundos, para que se vea si uno se ha quedado colgado. Al terminar, el cronómetro se congela y cada vuelta guarda su duración.
-
-Nunca es un girador a secas: la pantalla dice en qué vuelta va, cuánto lleva procesado, el porcentaje de cada intento y por qué se detuvo. Los tres motivos posibles son que se alcanzara el mínimo, que se agotaran los reintentos, o que **no quede nada que reintentar** porque los registros que faltan ya tienen un candidato y lo que necesitan es una decisión humana.
-
-Un registro que ya obtuvo candidato no se vuelve a pedir: la consulta sería idéntica y el proveedor devolvería lo mismo. Eso ahorra peticiones, tiempo y riesgo de tocar el límite del servicio.
-
-### 3. Revisión
-
-Rediseñada para trabajar, con el mapa como área principal:
+El mapa es el área de trabajo principal:
 
 ```text
 ┌───────────────────────────────────────────────────────────┐
-│ 1.240 registros · 3 grupos · 87 % geocodificados          │
-│ Búsqueda: Colombia · Nominatim · acepta desde 80 %  [+]   │
+│ Revisión   Grupo · N por decidir          [✓ Aceptar]      │
 ├──────────────┬────────────────────────────────────────────┤
-│ Filtros      │                                            │
-│ y cola       │                  MAPA                      │
-│ por grupo    │                                            │
+│ Cola de      │                                            │
+│ revisión     │                  MAPA                      │
 │              ├────────────────────────────────────────────┤
-│              │ Resultado │ Candidatos │ Datos originales   │
+│              │ Detalle y candidatos                       │
 └──────────────┴────────────────────────────────────────────┘
 ```
 
-El contexto de la búsqueda cabe en dos líneas; el resto se despliega con **Ver configuración** y no ocupa sitio de forma permanente.
+A la izquierda, la cola con filtros rápidos (**Todos** / **Por decidir**) y el resto de filtros en una sección plegable, agrupada por origen con cabecera pegajosa por grupo.
 
-A la izquierda, la cola **agrupada por origen**, con cabecera por grupo y filtros por grupo, por estado de geocodificación y por resultado. Abajo, en pestañas de alto fijo: el resultado con sus componentes geográficos separados, los candidatos, los datos originales y el historial.
+Puedes **aceptar**, **rechazar**, **elegir otro candidato**, **marcar el punto a mano** o **volver a buscar**. Tocar una ficha de candidato lo enseña en el mapa sin cambiar nada: el mapa vuela hasta él y la chincheta se resalta. El registro solo cambia al pulsar **Usar este**. El detalle muestra el resultado con sus componentes geográficos, candidatos, datos originales e historial.
 
-Puedes aceptar, rechazar, elegir otro candidato, marcar el punto a mano o volver a buscar. **Tocar una ficha de candidato lo enseña en el mapa** sin cambiar nada: el mapa vuela hasta él y la chincheta se resalta. También funciona al revés. El registro solo cambia si pulsas **Usar este**.
+### Exportar
 
-Al decidir, **el registro se queda a la vista** para que compruebes el resultado y puedas cambiar de opinión. Cuando termines, **Siguiente pendiente** te lleva al próximo.
-
-### 4. Exportar
-
-Elige **qué grupos** exportar —todos, uno o varios—, qué registros (todos, solo los localizados, solo los verificados) y qué bloques de columnas incluir.
+Elige **qué grupos** exportar —todos, uno o varios—, qué registros (todos, solo los que tienen coordenadas, solo los verificados) y qué bloques de columnas incluir.
 
 El `.xlsx` **conserva todas las columnas del archivo original** y añade la información geográfica en columnas separadas, con nombres que se entienden:
 
@@ -168,29 +203,30 @@ Después se añaden el resultado (estado, confianza, proveedor, consulta usada, 
 
 ### Mapa
 
-Todos los registros localizados en un solo mapa, que ocupa toda la pantalla junto a la lista.
+Todos los registros con coordenadas en un solo mapa, junto a la lista y los filtros.
 
-Con muchos puntos las chinchetas se amontonan, así que **se agrupan por cercanía** mostrando cuántos esconde cada globo. Pinchar un grupo lo abre. Se activa solo a partir de 25 puntos y hay un interruptor **Agrupar** para forzarlo o quitarlo. El punto que tengas seleccionado nunca se esconde dentro de un grupo.
+Con muchos puntos las chinchetas se amontonan, así que **se agrupan por cercanía** mostrando cuántos esconde cada globo. Pinchar un grupo lo abre. Se activa solo a partir de 25 puntos y hay un interruptor **Agrupar** para forzarlo o quitarlo. El punto seleccionado nunca se esconde dentro de un grupo.
 
 - **Tocas una tarjeta de la lista** y el mapa vuela a ese punto con zoom cercano.
-- **Pinchas un marcador** y se resalta su fila, pero el mapa no se mueve: así no pierdes la panorámica mientras comparas puntos.
+- **Pinchas un marcador** y se resalta su fila, pero el mapa no se mueve.
 - **Ver todos** vuelve a encuadrar el conjunto completo.
-
-Se puede filtrar por grupo, por verificados manualmente y por texto.
 
 ### La tabla de registros
 
-Se llega desde **Ver registros** en una tarjeta de grupo. Tabla unificada con filtros por texto, grupo, origen y estado; edición en línea, duplicado y borrado. Cada registro muestra sus problemas de validación sin que nada se descarte, y guarda su fecha de creación y de última modificación.
+Se llega desde **Ver** en una tarjeta de grupo. Tabla unificada con filtros por texto, grupo, origen y estado; edición en línea, duplicado y borrado. Cada registro muestra sus problemas de validación sin que nada se descarte, y guarda su fecha de creación y de última modificación.
 
 Tiene **la barra horizontal arriba** además de abajo, sincronizadas, y cabecera fija.
 
-### Espacio y accesibilidad
+### Ajustes
 
-En pantallas anchas las vistas de trabajo **ocupan exactamente la pantalla**: la página no se desplaza, se desplazan las listas y las tablas por dentro, así que los filtros y la cabecera nunca se pierden de vista. Por debajo de 1024 px las columnas se apilan y la página se desplaza con normalidad.
+Reúne el país por defecto y la opción **Exigir país**, la configuración de reintentos, los **límites diarios de referencia de la app** (Nominatim, Photon y Overpass; 1.000 por defecto) y el **asistente de IA opcional** (apagado por defecto). También muestra el panel de estado de los mapas.
 
-Los estados **no dependen del color**: cada uno lleva su símbolo (`✓ Encontrado`, `⚠ Confianza baja`, `✕ No encontrado`, `○ Pendiente`). Todos los campos tienen etiqueta escrita, no solo texto de relleno. El foco es visible en todo lo que se puede usar, incluidos los desplegables y las pestañas, que se recorren con las flechas como un control nativo.
+El asistente se conecta a un modelo que corre **en tu máquina** (Ollama, LM Studio o similar) mediante su API compatible con OpenAI. Solo actúa en dos sitios, y en ambos después de que las reglas deterministas se hayan rendido:
 
-El autocompletado de ciudad y departamento también se maneja solo con el teclado: flechas para recorrer, Enter para aceptar, Esc para cerrar sin perder lo escrito.
+- Interpretar columnas que la detección automática no reconoció.
+- Proponer búsquedas alternativas para un registro que no se encontró.
+
+No se usa ningún servicio de pago ni hace falta clave: una clave de API en el navegador quedaría a la vista de cualquiera. Para un modelo alojado, apunta el endpoint a un proxy propio que guarde la clave en el servidor.
 
 ## Sobre la precisión
 
@@ -211,8 +247,11 @@ Las dos situaciones que fuerzan revisión:
 | ------------------------- | ------------------ | ------------------------------------------------------ |
 | Nominatim (OpenStreetMap) | Principal          | **1 consulta por segundo**, impuesto por la aplicación |
 | Photon                    | Respaldo, opcional | Se activa en la sección Procesamiento                  |
+| Overpass (OpenStreetMap)  | Descubrir marcas   | Búsqueda por marca y estado puntual del servicio       |
 
-Un grupo de N registros tarda del orden de N a 4N segundos, porque cada registro puede necesitar varias estrategias. Las consultas repetidas salen de la cache y no cuestan nada.
+Además, la app aplica su propio **límite diario de referencia** por servicio (1.000 consultas al día por defecto, editable en Ajustes). No es un cupo del proveedor: cuenta las peticiones reales de este navegador y se reinicia a la medianoche local.
+
+Un grupo de N registros tarda del orden de N a 4N segundos, porque cada registro puede necesitar varias estrategias. Las consultas repetidas salen de la caché y no cuestan nada.
 
 No se promete una tasa de acierto del 100%. Depende de la calidad de tus datos y de lo que exista en OpenStreetMap.
 
@@ -230,26 +269,15 @@ Cuando falla un proveedor, el mensaje termina con un código como `OVP-504`.
 
 | Sufijo          | Qué pasó                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------ |
-| `429`           | Demasiadas peticiones                                                                      |
+| `429`           | Demasiadas peticiones (se muestra espera exacta o estimada según `Retry-After`)            |
 | `403` u otro nº | El servidor respondió con ese estado HTTP                                                  |
 | `TIMEOUT`       | No respondió a tiempo                                                                      |
 | `RED`           | El navegador no pudo leer ninguna respuesta: sin conexión, bloqueador, red o rechazo CORS |
 | `RESP`          | Respondió algo que no se pudo leer                                                         |
 
-La búsqueda de locales se intenta hasta tres veces, alternando entre `overpass-api.de` y `overpass.private.coffee`, y un resultado correcto se guarda durante un día.
+La búsqueda de locales se intenta hasta tres veces, alternando entre `overpass-api.de` y `overpass.private.coffee`, y un resultado correcto se guarda durante un día. Si Overpass responde `502`/`504` se marca como saturado sin hora conocida hasta que se compruebe su estado. Un `429` deja el servicio en espera: si trae `Retry-After` legible se usa ese tiempo; si no, la espera estimada empieza en 60 s y se duplica hasta 15 min si se repite, avisando de que un bloqueo por abuso puede durar más.
 
-## Asistente de IA (opcional, apagado)
-
-En la pestaña Ajustes. Se conecta a un modelo que corre **en tu máquina** (Ollama, LM Studio) mediante su API compatible con OpenAI.
-
-Solo actúa en dos sitios, y en ambos después de que las reglas deterministas se hayan rendido:
-
-- Interpretar columnas que la detección automática no reconoció.
-- Proponer búsquedas alternativas para un registro que no se encontró.
-
-No se usa ningún servicio de pago: una clave de API en el navegador quedaría a la vista de cualquiera. Para un modelo alojado, apunta el endpoint a un proxy propio que guarde la clave en el servidor.
-
-Si no hay ningún modelo escuchando, la aplicación funciona igual.
+Con sesión iniciada, los errores de proveedores se registran además en `geocoder.error_logs` (`reference`, `provider`, `message`, `detail`) recortados a la longitud admitida por la tabla. Si el registro falla, se ignora. Nunca se envían nombres ni direcciones de los registros.
 
 ## Formatos de Excel
 
@@ -259,7 +287,7 @@ Para CSV se detecta automáticamente el separador (`,`, `;`, tabulador o `|`) y 
 
 ## Privacidad
 
-Los archivos se leen y procesan en tu navegador; no se suben a ningún sitio. Lo que sí sale a internet son las **consultas de texto** a Nominatim y Photon: nombre del local, dirección, ciudad y país. Nada más.
+Los archivos se leen y procesan en tu navegador; no se suben a ningún sitio. Lo que sale a internet son la autenticación contra Supabase, el registro de errores técnicos de proveedores (sin datos de los registros), las **consultas de texto** a Nominatim, Photon y Overpass (nombre, dirección, ciudad y país) y la comprobación puntual del estado de Overpass. El contador diario y las esperas se guardan solo en este navegador (`localStorage`). Nada más.
 
 Hay un archivo de prueba en [`public/samples/ejemplo-tiendas.xlsx`](public/samples/ejemplo-tiendas.xlsx) con casos incómodos a propósito: título suelto antes de los encabezados, columna duplicada, columna irrelevante, fila en blanco, registro casi vacío y acentos.
 
@@ -267,6 +295,4 @@ Hay un archivo de prueba en [`public/samples/ejemplo-tiendas.xlsx`](public/sampl
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — estructura del código y decisiones tomadas.
 - [PROJECT_STATUS.md](PROJECT_STATUS.md) — qué está hecho, qué se verificó y qué queda abierto.
-  #   a a a 
-   
-   
+- [docs/design/DESIGN.md](docs/design/DESIGN.md) — sistema visual y especificación de pantallas.

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { Icon } from '@/components/ui/icons'
 import { Button } from '@/components/ui/primitives'
 import { buildTemplateWorkbook, INSTRUCTIONS_SHEET_NAME } from '@/domain/services/templateBuilder'
 import { downloadBlob, writeWorkbookToBlob } from '@/infrastructure/excel'
@@ -12,9 +13,9 @@ import { downloadBlob, writeWorkbookToBlob } from '@/infrastructure/excel'
  * desactualizado respecto a lo que la aplicacion entiende.
  */
 
-const FILE_NAME = 'plantilla-geolocator.xlsx'
+const FILE_NAME = 'plantilla-geocoder.xlsx'
 
-export function TemplateButton({ variant = 'secondary' }: { variant?: 'secondary' | 'primary' }) {
+export function TemplateButton() {
   const [isWorking, setIsWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -44,14 +45,20 @@ export function TemplateButton({ variant = 'secondary' }: { variant?: 'secondary
   return (
     <div className="flex flex-col items-start gap-1">
       <Button
-        variant={variant}
+        variant="soft"
         disabled={isWorking}
         onClick={handleDownload}
-        title="Excel de ejemplo con los encabezados que la aplicacion reconoce sola"
+        title="Excel de ejemplo con los encabezados que la aplicación reconoce sola"
       >
-        {isWorking ? 'Generando...' : 'Descargar plantilla'}
+        <Icon name="download" size={16} />
+        {isWorking ? 'Generando…' : 'Descargar plantilla (.xlsx)'}
       </Button>
-      {error ? <span className="text-danger text-xs">{error}</span> : null}
+      {error ? (
+        <span className="text-danger text-xs" role="alert">
+          <span aria-hidden="true">✕ </span>
+          {error}
+        </span>
+      ) : null}
     </div>
   )
 }

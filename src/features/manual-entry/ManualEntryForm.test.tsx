@@ -99,13 +99,13 @@ describe('ManualEntryForm', () => {
     render(<ManualEntryForm />)
 
     // Antes del primer registro no hay grupo que ensenar.
-    expect(screen.getByText(/El primer registro abrira un grupo nuevo/)).toBeInTheDocument()
+    expect(screen.getByText(/El primer registro abrirá un grupo nuevo/)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Nombre del local'), 'Toks Plaza')
     await user.click(screen.getByRole('button', { name: 'Agregar registro' }))
 
     expect(await screen.findByText(/Grupo abierto:/)).toBeInTheDocument()
-    expect(screen.getByText(/1 registro\(s\)/)).toBeInTheDocument()
+    expect(screen.getByText(/· 1 registro$/)).toBeInTheDocument()
   })
 
   it('cerrar el grupo hace que el siguiente registro abra otro', async () => {
@@ -147,7 +147,7 @@ describe('sugerencias de lugares', () => {
     setPlacesProvider(fakeProvider([BARRANQUILLA]))
     render(<ManualEntryForm />)
 
-    expect(screen.getAllByText(/Fija un pais en la barra lateral/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Fija un país en la barra lateral/).length).toBeGreaterThan(0)
 
     await user.type(screen.getByRole('combobox', { name: 'Ciudad' }), 'barran')
     expect(screen.queryByRole('option')).not.toBeInTheDocument()
@@ -175,7 +175,7 @@ describe('sugerencias de lugares', () => {
     await user.click(await screen.findByRole('option', { name: /Barranquilla/ }))
 
     expect(screen.getByRole('combobox', { name: 'Ciudad' })).toHaveValue('Barranquilla')
-    expect(screen.getByRole('combobox', { name: /Region/ })).toHaveValue('Atlántico')
+    expect(screen.getByRole('combobox', { name: /Región/ })).toHaveValue('Atlántico')
   })
 
   it('no pisa el departamento si ya estaba escrito', async () => {
@@ -184,11 +184,11 @@ describe('sugerencias de lugares', () => {
     setPlacesProvider(fakeProvider([BARRANQUILLA]))
     render(<ManualEntryForm />)
 
-    await user.type(screen.getByRole('combobox', { name: /Region/ }), 'Puesto a mano')
+    await user.type(screen.getByRole('combobox', { name: /Región/ }), 'Puesto a mano')
     await user.type(screen.getByRole('combobox', { name: 'Ciudad' }), 'barran')
     await user.click(await screen.findByRole('option', { name: /Barranquilla/ }))
 
-    expect(screen.getByRole('combobox', { name: /Region/ })).toHaveValue('Puesto a mano')
+    expect(screen.getByRole('combobox', { name: /Región/ })).toHaveValue('Puesto a mano')
   })
 
   /** OpenStreetMap no conoce todos los municipios: hay que poder escribirlos. */
@@ -236,7 +236,7 @@ describe('sugerencias de lugares', () => {
     })
     render(<ManualEntryForm />)
 
-    await user.type(screen.getByLabelText('Pais'), 'Mexico')
+    await user.type(screen.getByLabelText('País'), 'Mexico')
     await user.type(screen.getByRole('combobox', { name: 'Ciudad' }), 'guadal')
 
     await screen.findAllByText(/Sin sugerencias/)

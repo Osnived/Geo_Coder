@@ -9,8 +9,8 @@ import { needsReview } from '@/domain/services/reviewService'
  * aqui es directo, y dentro de un panel con mapa no lo es.
  */
 
-/** Estado de la geocodificacion, en los terminos en que lo piensa el usuario. */
-export type GeocodeFilter = 'all' | 'located' | 'missing' | 'failed'
+/** Filtro por coordenadas, en los terminos en que lo piensa el usuario. */
+export type GeocodeFilter = 'all' | 'withCoordinates' | 'missing' | 'failed'
 
 /** Que hacer con el resultado: lo que cumple, lo que espera decision. */
 export type OutcomeFilter = 'all' | 'accepted' | 'pending' | 'verified'
@@ -32,7 +32,7 @@ export const DEFAULT_REVIEW_FILTERS: ReviewFilters = {
 
 export const GEOCODE_LABELS: Record<GeocodeFilter, string> = {
   all: 'Todos',
-  located: 'Con coordenadas',
+  withCoordinates: 'Con coordenadas',
   missing: 'Sin coordenadas',
   failed: 'Con error o no encontrados',
 }
@@ -40,13 +40,13 @@ export const GEOCODE_LABELS: Record<GeocodeFilter, string> = {
 export const OUTCOME_LABELS: Record<OutcomeFilter, string> = {
   all: 'Todos',
   accepted: 'Cumple',
-  pending: 'Pendiente de decision',
+  pending: 'Por decidir',
   verified: 'Verificado a mano',
 }
 
 function matchesGeocode(record: EstablishmentRecord, filter: GeocodeFilter): boolean {
   if (filter === 'all') return true
-  if (filter === 'located') return record.result !== null
+  if (filter === 'withCoordinates') return record.result !== null
   if (filter === 'missing') return record.result === null
   return record.status === 'ERROR' || record.status === 'NOT_FOUND'
 }
@@ -78,25 +78,27 @@ export function filterForReview(
 
 export interface ReviewSummary {
   readonly total: number
-  readonly located: number
-  readonly pending: number
+  /** Cualquier registro con `result !== null`, aunque falte revisarlo. */
+  readonly withCoordinates: number
+  /** Registros que necesitan una decision humana (`needsReview`). */
+  readonly toDecide: number
   readonly groups: number
   /** Porcentaje de registros con coordenadas, redondeado. */
-  readonly locatedPercentage: number
+  readonly withCoordinatesPercentage: number
 }
 
 /** Resumen compacto de la cabecera: lo que cabe en una linea. */
 export function summarizeReview(records: readonly EstablishmentRecord[]): ReviewSummary {
   const total = records.length
-  const located = records.filter((record) => record.result !== null).length
-  const pending = records.filter((record) => needsReview(record)).length
+  const withCoordinates = records.filter((record) => record.result !== null).length
+  const toDecide = records.filter((record) => needsReview(record)).length
   const groups = new Set(records.map((record) => record.batchId)).size
 
   return {
     total,
-    located,
-    pending,
+    withCoordinates,
+    toDecide,
     groups,
-    locatedPercentage: total === 0 ? 0 : Math.round((located / total) * 100),
+    withCoordinatesPercentage: total === 0 ? 0 : Math.round((withCoordinates / total) * 100),
   }
 }

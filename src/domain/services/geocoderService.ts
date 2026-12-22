@@ -129,10 +129,23 @@ function isUnavailable(error: unknown): boolean {
   return error instanceof ProviderError && UNAVAILABLE_CODES.includes(error.code)
 }
 
-function toAttemptError(error: unknown): { code: string; message: string } {
-  return error instanceof ProviderError
-    ? { code: error.code, message: describeProviderError(error) }
-    : { code: 'UNKNOWN', message: error instanceof Error ? error.message : 'Error' }
+function toAttemptError(error: unknown): {
+  code: string
+  message: string
+  reference?: string
+  provider?: string
+  detail?: string
+} {
+  if (error instanceof ProviderError) {
+    return {
+      code: error.code,
+      message: describeProviderError(error),
+      reference: error.reference,
+      provider: error.provider,
+      ...(error.detail === undefined ? {} : { detail: error.detail }),
+    }
+  }
+  return { code: 'UNKNOWN', message: error instanceof Error ? error.message : 'Error' }
 }
 
 interface BestSoFar {

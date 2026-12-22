@@ -24,7 +24,10 @@ El dominio no importa React, ni Dexie, ni ExcelJS, ni `fetch`. Esta regla no dep
 ```text
 src/
 ├── app/
-│   ├── App.tsx                    layout y navegación
+│   ├── App.tsx                    layout, sesión y navegación
+│   ├── AppShell.tsx               estructura de las pantallas autenticadas
+│   ├── Sidebar.tsx                navegación, país y cierre de sesión
+│   ├── auth/                      sesión activa, puerto AuthPort y logger
 │   ├── tabs.ts                    secciones, agrupadas por etapa del flujo
 │   ├── navigationContext.ts       ir de una sección a otra desde dentro
 │   └── store/                     estado global (Zustand) y orquestación
@@ -40,12 +43,18 @@ src/
 │   └── services/                  normalizador, query builder, geocoder,
 │                                  scoring, reintentos, revisión, exportación, IA
 ├── features/
+│   ├── auth/                      inicio público y login
+│   ├── metrics/                   pantalla de resumen
+│   ├── quick-search/              búsqueda rápida de cadenas y locales
+│   ├── service-status/            estado de mapas, límites diarios y ajustes
 │   ├── data/                      vista única de ingreso: pestañas + grupos
-│   ├── import/  column-mapping/  manual-entry/
+│   ├── import/  column-mapping/  manual-entry/  discovery/
 │   ├── results/  search/  review/  map/  export/  settings/
 ├── infrastructure/
 │   ├── excel/                     lectura y escritura (ExcelJS, Papa Parse)
 │   ├── geocoders/                 limitador, cache, reintentos
+│   ├── services/                  contador de cupo local y estado de Overpass
+│   ├── supabase/                  cliente, adaptador de auth y error_logs
 │   └── storage/                   IndexedDB (Dexie) y migraciones
 ├── providers/
 │   ├── nominatim/  photon/        geocodificadores y sugerencias de lugares
@@ -66,6 +75,7 @@ interface EstablishmentRecord {
   original: Record<string, unknown> // fila cruda importada, nunca se modifica
   status: RecordStatus // los 8 estados de la especificación
   result: GeocodeResult | null
+  attempts?: readonly GeocodeAttempt[] // últimos intentos, aunque no haya resultado
   rejected?: readonly GeocodeResult[] // lo que una persona descartó
   createdAt: string
   updatedAt: string
@@ -107,12 +117,18 @@ Si todas las estrategias fallan y el asistente de IA está activo, se pide una s
 
 ## Navegación y flujo
 
-La barra lateral sigue el trabajo real, no la estructura del código:
+Sin sesión solo se ven la página de inicio y el login. La sesión se valida contra `geocoder.members` del proyecto Supabase compartido y sobrevive a recargar la página.
+
+Con sesión, la barra lateral sigue el trabajo real, no la estructura del código:
 
 ```text
-Flujo         Datos · Procesamiento · Revisión · Exportar
+Flujo         Métricas · Buscar · Datos · Procesamiento · Revisión · Exportar
 Herramientas  Mapa · Ajustes
 ```
+
+**Métricas** es la primera pantalla tras entrar: resume los registros reales, su distribución por estado, el resultado por grupo y los errores de proveedores agrupados por código (a partir de los intentos guardados y del último fallo de la sesión). Incluye el panel **Estado de los mapas**.
+
+**Buscar** es la búsqueda rápida: una cadena o un local concreto en un país, sin cargar archivos. Los resultados se ven en lista y mapa y se pueden guardar como grupo de OpenStreetMap para incorporarlos al flujo normal.
 
 `Registros` existe como vista pero no como destino: se llega desde el botón «Ver registros» de una tarjeta de grupo, que además deja la tabla filtrada por ese grupo. Tenerla en la barra la convertía en una cuarta parada del ingreso de datos, y la tabla se duplicaba con el listado de grupos.
 
@@ -294,20 +310,35 @@ Esto no es teórico: durante el desarrollo, añadir el campo `notes` rompió la 
 
 El flujo importar → mapear → geocodificar → revisar comparte un único conjunto de registros que muchas pantallas leen y escriben. Context + `useReducer` se vuelve difícil de mantener con ese acoplamiento; Redux es desproporcionado para el tamaño del proyecto.
 
+## Disponibilidad de los mapas gratuitos
+
+`src/domain/services/serviceAvailability.ts` modela los tres servicios (Nominatim, Photon y Overpass) con un límite diario propio de la app (1.000 por defecto, editable en Ajustes): no es un cupo del proveedor. El contador y las esperas viven en `localStorage` (`src/infrastructure/services/serviceUsageTracker.ts`) y se consultan de forma síncrona en `fetchJson` antes de cada petición real, así que los aciertos de caché no gastan cupo y un servicio en espera o agotado no recibe peticiones. Al llegar al límite se bloquea hasta la medianoche local.
+
+Un `429` con `Retry-After` legible guarda una espera exacta; sin cabecera legible se estima en 60 s duplicando hasta 15 min si se repite. Un `502`/`504` de Overpass lo deja saturado sin hora conocida. El estado de Overpass se consulta solo al abrir el panel o al pulsar **Comprobar** (`src/infrastructure/services/overpassStatus.ts`), nunca en bucle.
+
+## Autenticación y errores de proveedores
+
+La autenticación está detrás de un puerto propio (`AuthPort`) en dominio. La implementación Supabase vive en `src/infrastructure/supabase/` y usa solo `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`, con el cliente configurado en el schema `geocoder`. Tener cuenta en el proyecto compartido no basta: tras iniciar sesión (y al restaurar la sesión) se consulta `geocoder.members`; sin una fila activa se cierra la sesión con el código `AUTH-ACCESO`.
+
+Los errores de proveedores con sesión se registran además en `geocoder.error_logs` a través de un logger best-effort: se recortan a las longitudes de columna y cualquier fallo se ignora. Solo viajan referencia, proveedor, mensaje y detalle técnico, nunca nombres ni direcciones de los registros.
+
 ## Pruebas
 
-579 tests con Vitest.
+906 tests con Vitest.
 
 - **Dominio** — detección de columnas contra los ejemplos de la especificación, similitud de textos con acentos y abreviaturas, validación, normalización, construcción de consultas, scoring señal a señal, transiciones de revisión, política de reintentos, agrupación, depurado de sugerencias, exportación, saneado de la IA.
 - **Infraestructura** — se generan archivos `.xlsx` y CSV reales en memoria y se vuelven a leer, incluido un ciclo completo escribir-leer. Los tests corren en jsdom, que resuelve el build de navegador de ExcelJS: si se rompiera, se detectaría aquí.
 - **Proveedores** — Nominatim, Photon y las sugerencias de lugares con `fetch` simulado: traducción de respuestas, errores HTTP, cancelación. El simulacro atiende la señal de cancelación; si resolviera de todas formas, el test comprobaría el simulacro y no el código.
 - **Persistencia** — el repositorio se prueba contra IndexedDB (`fake-indexeddb`) y contra memoria con la misma batería, más las migraciones.
 - **Aplicación** — el recorrido completo sobre el store, con archivos reales. El bucle de reintentos se prueba con un proveedor de mentira que decide qué encuentra y en qué vuelta: así se comprueba cuándo reintenta, sobre qué registros y cuándo se rinde, sin salir a la red.
+- **Autenticación y Supabase** — el adaptador y el logger se prueban con dobles inyectados, mapeando credenciales, membresía, red y configuración (`PGRST106`) sin llamadas reales.
+- **Métricas** — la función pura cubre reparto de estados, porcentajes, grupos y agrupación de errores por código; la pantalla se prueba con estado inyectado.
+- **Búsqueda rápida y disponibilidad** — la lógica de búsqueda se prueba con proveedores falsos (Overpass, Nominatim, Photon y respaldos) y la disponibilidad con reloj y almacenamiento inyectados: límites, medianoche local, `Retry-After`, espera estimada creciente, saturación y estado de Overpass.
 - **Exportación de verdad** — se genera el `.xlsx`, se vuelve a leer y se comprueba lo que hay dentro: columnas geográficas separadas, latitud y longitud como números, código postal con su cero delante y el filtro por grupo.
-- **UI** — el formulario manual con Testing Library, incluidas la agrupación por sesión, el cierre de grupo y las sugerencias con un proveedor inyectado. El desplegable se prueba por su semántica accesible y por teclado, no por sus clases CSS.
+- **UI** — el formulario manual con Testing Library, incluidas la agrupación por sesión, el cierre de grupo y las sugerencias con un proveedor inyectado. El desplegable se prueba por su semántica accesible y por teclado, no por sus clases CSS. La animación de entrada tras iniciar sesión y el aviso de bienvenida se prueban con temporizadores falsos: duración, salto con clic/Escape/Enter, pausa y cierre automático.
 
 `src/test/setup.ts` rellena dos huecos de jsdom que sí existen en todos los navegadores —`Blob.prototype.arrayBuffer` y `Element.prototype.scrollIntoView`— y registra la limpieza de Testing Library.
 
 ## Lo que queda fuera a propósito
 
-Backend, autenticación, multiusuario, Docker, PostgreSQL y procesamiento distribuido. La arquitectura permite añadirlos —el dominio no depende de nada y la persistencia está tras un puerto— pero nada de eso hace falta para el caso de uso actual.
+Backend propio, multiusuario dentro de la aplicación, Docker, PostgreSQL y procesamiento distribuido. La autenticación y el registro de errores usan Supabase como servicio externo detrás de puertos; el resto del trabajo sigue ocurriendo en el navegador.
