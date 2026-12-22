@@ -44,6 +44,13 @@ function combineSignals(
  */
 export async function fetchJson<T>(url: string, options: FetchJsonOptions): Promise<T> {
   const { signal, cancel } = combineSignals(options.timeoutMs, options.signal)
+  const startedAt = Date.now()
+  const host = new URL(url).host
+  // Sin la consulta en el detalle: puede llevar datos de los registros.
+  const info = (outcome: string, status?: number) => ({
+    detail: `${host} · ${outcome} · ${((Date.now() - startedAt) / 1000).toFixed(1)} s`,
+    ...(status === undefined ? {} : { status }),
+  })
 
   try {
     const response = await fetch(url, {
@@ -59,6 +66,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions): Prom
         'RATE_LIMITED',
         'El proveedor rechazo la peticion por exceso de solicitudes.',
         true,
+        info('HTTP 429', 429),
       )
     }
     if (response.status === 403) {
@@ -66,6 +74,8 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions): Prom
         options.provider,
         'FORBIDDEN',
         'El proveedor bloqueo la peticion. Revisa su politica de uso.',
+        false,
+        info('HTTP 403', 403),
       )
     }
     if (!response.ok) {
@@ -74,10 +84,23 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions): Prom
         'BAD_RESPONSE',
         `Respuesta ${String(response.status)} del proveedor.`,
         response.status >= 500,
+        info(`HTTP ${String(response.status)}`, response.status),
       )
     }
 
-    return (await response.json()) as T
+    const body = await response.text()
+    try {
+      return JSON.parse(body) as T
+    } catch {
+      // Un 200 que no es JSON (pagina de error o de un proxy) no es un fallo de red.
+      throw new ProviderError(
+        options.provider,
+        'BAD_RESPONSE',
+        'El proveedor respondio algo que no se pudo leer.',
+        true,
+        info(`HTTP ${String(response.status)} sin JSON`, response.status),
+      )
+    }
   } catch (error) {
     if (error instanceof ProviderError) throw error
 
@@ -87,6 +110,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions): Prom
         'TIMEOUT',
         'El proveedor no respondio a tiempo.',
         true,
+        info('tiempo de espera agotado'),
       )
     }
     if (error instanceof DOMException && error.name === 'AbortError') {
@@ -103,6 +127,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions): Prom
         ? `Sin conexion a internet: no se pudo contactar con ${options.provider}.`
         : `No se pudo contactar con ${options.provider}. Puede estar bloqueando las peticiones por exceso de uso, o un bloqueador de anuncios o la red lo impide.`,
       true,
+      info(error instanceof Error ? `${error.name}: ${error.message}` : 'fallo sin detalle'),
     )
   } finally {
     cancel()

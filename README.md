@@ -216,6 +216,28 @@ Un grupo de N registros tarda del orden de N a 4N segundos, porque cada registro
 
 No se promete una tasa de acierto del 100%. Depende de la calidad de tus datos y de lo que exista en OpenStreetMap.
 
+## Códigos de error
+
+Cuando falla un proveedor, el mensaje termina con un código como `OVP-504`.
+
+| Prefijo | Servicio                             |
+| ------- | ------------------------------------ |
+| `OVP`   | Overpass (descubrir locales)         |
+| `NOM`   | Nominatim (geocodificación)          |
+| `NOMR`  | Nominatim (completar direcciones)    |
+| `PHO`   | Photon (respaldo de geocodificación) |
+| `PHOL`  | Photon (sugerencias de ciudad)       |
+
+| Sufijo          | Qué pasó                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| `429`           | Demasiadas peticiones                                                                      |
+| `403` u otro nº | El servidor respondió con ese estado HTTP                                                  |
+| `TIMEOUT`       | No respondió a tiempo                                                                      |
+| `RED`           | El navegador no pudo leer ninguna respuesta: sin conexión, bloqueador, red o rechazo CORS |
+| `RESP`          | Respondió algo que no se pudo leer                                                         |
+
+La búsqueda de locales se intenta hasta tres veces, alternando entre `overpass-api.de` y `overpass.private.coffee`, y un resultado correcto se guarda durante un día.
+
 ## Asistente de IA (opcional, apagado)
 
 En la pestaña Ajustes. Se conecta a un modelo que corre **en tu máquina** (Ollama, LM Studio) mediante su API compatible con OpenAI.

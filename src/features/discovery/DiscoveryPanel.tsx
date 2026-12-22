@@ -27,6 +27,8 @@ export function DiscoveryPanel() {
   const query = useAppStore((state) => state.discoveryQuery)
   const places = useAppStore((state) => state.discoveredPlaces)
   const error = useAppStore((state) => state.discoveryError)
+  const errorDetail = useAppStore((state) => state.discoveryErrorDetail)
+  const retry = useAppStore((state) => state.discoveryRetry)
   const progress = useAppStore((state) => state.discoveryProgress)
   const searchPlaces = useAppStore((state) => state.searchPlaces)
   const importDiscoveredPlaces = useAppStore((state) => state.importDiscoveredPlaces)
@@ -102,7 +104,9 @@ export function DiscoveryPanel() {
 
       {isSearching ? (
         <p role="status" className="text-ink-muted text-sm">
-          Consultando OpenStreetMap. Puede tardar hasta un minuto.
+          {retry
+            ? `El servidor no respondió. Reintentando: intento ${String(retry.attempt)} de ${String(retry.total)}.`
+            : 'Consultando OpenStreetMap. Puede tardar hasta un minuto.'}
         </p>
       ) : null}
 
@@ -120,7 +124,17 @@ export function DiscoveryPanel() {
         </div>
       ) : null}
 
-      {error ? <Callout tone="danger">{error}</Callout> : null}
+      {error ? (
+        <Callout tone="danger">
+          {error}
+          {errorDetail ? (
+            <details className="mt-1 text-xs">
+              <summary className="cursor-pointer">Detalle técnico (cópialo al reportar)</summary>
+              <pre className="mt-1 whitespace-pre-wrap select-all">{errorDetail}</pre>
+            </details>
+          ) : null}
+        </Callout>
+      ) : null}
 
       {savedCount !== null ? (
         <Callout tone="ok">

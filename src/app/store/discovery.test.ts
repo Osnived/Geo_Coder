@@ -73,6 +73,8 @@ beforeEach(() => {
     discoveryQuery: null,
     discoveredPlaces: [],
     discoveryError: null,
+    discoveryErrorDetail: null,
+    discoveryRetry: null,
     discoveryProgress: { done: 0, total: 0 },
   })
   fakeReverse(() => Promise.resolve(FULL_ADDRESS))
@@ -128,7 +130,7 @@ describe('busqueda de locales', () => {
     await useAppStore.getState().searchPlaces('Soriana', 'MX')
 
     expect(useAppStore.getState().discoveryStatus).toBe('error')
-    expect(useAppStore.getState().discoveryError).toBe('Demasiadas peticiones.')
+    expect(useAppStore.getState().discoveryError).toBe('Demasiadas peticiones. (código OVP-429)')
     expect(useAppStore.getState().discoveredPlaces).toEqual([])
   })
 })

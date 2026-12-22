@@ -25,6 +25,8 @@ function mockFetch(body: unknown, status = 200) {
   return spy
 }
 
+const noSleep = () => Promise.resolve()
+
 afterEach(() => {
   vi.unstubAllGlobals()
 })
@@ -161,7 +163,7 @@ describe('parseOverpassResponse', () => {
 describe('createOverpassProvider', () => {
   it('envia la consulta en el parametro data', async () => {
     const spy = mockFetch({ elements: [] })
-    await createOverpassProvider().discover(QUERY)
+    await createOverpassProvider({ sleep: noSleep }).discover(QUERY)
 
     const url = new URL(String(spy.mock.calls[0]?.[0]))
     expect(url.searchParams.get('data')).toBe(buildOverpassQuery(QUERY))
@@ -172,7 +174,7 @@ describe('createOverpassProvider', () => {
       elements: [{ type: 'node', id: 1, lat: 19, lon: -99, tags: { name: 'Soriana Tepeyac' } }],
     })
 
-    const places = await createOverpassProvider().discover(QUERY)
+    const places = await createOverpassProvider({ sleep: noSleep }).discover(QUERY)
 
     expect(places).toHaveLength(1)
     expect(places[0]?.name).toBe('Soriana Tepeyac')
@@ -181,9 +183,51 @@ describe('createOverpassProvider', () => {
   it('traduce un 429 a limite de peticiones', async () => {
     mockFetch({}, 429)
 
-    await expect(createOverpassProvider().discover(QUERY)).rejects.toMatchObject({
+    await expect(createOverpassProvider({ sleep: noSleep }).discover(QUERY)).rejects.toMatchObject({
       code: 'RATE_LIMITED',
       provider: 'overpass',
+    })
+  })
+
+  it('si el servidor principal falla, prueba con el alternativo', async () => {
+    const spy = vi
+      .fn((_input: RequestInfo | URL) => Promise.resolve(new Response('{"elements":[]}')))
+      .mockResolvedValueOnce(new Response('', { status: 502 }))
+    vi.stubGlobal('fetch', spy)
+    const onRetry = vi.fn()
+
+    await createOverpassProvider({ sleep: noSleep }).discover(QUERY, { onRetry })
+
+    const hosts = spy.mock.calls.map((call) => new URL(String(call[0])).host)
+    expect(hosts).toEqual(['overpass-api.de', 'overpass.private.coffee'])
+    expect(onRetry).toHaveBeenCalledWith(2, 3)
+  })
+
+  it('tras agotar los intentos informa el codigo y el detalle de cada uno', async () => {
+    const spy = mockFetch({}, 504)
+
+    await expect(createOverpassProvider({ sleep: noSleep }).discover(QUERY)).rejects.toMatchObject({
+      reference: 'OVP-504',
+      detail: expect.stringContaining('Intento 3: OVP-504') as string,
+    })
+    expect(spy).toHaveBeenCalledTimes(3)
+  })
+
+  it('no insiste si el servidor prohibe la peticion', async () => {
+    const spy = mockFetch({}, 403)
+
+    await expect(createOverpassProvider({ sleep: noSleep }).discover(QUERY)).rejects.toMatchObject({
+      reference: 'OVP-403',
+    })
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it('no confunde una respuesta ilegible con un fallo de red', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('<html>error</html>')))
+
+    await expect(createOverpassProvider({ sleep: noSleep }).discover(QUERY)).rejects.toMatchObject({
+      code: 'BAD_RESPONSE',
+      reference: 'OVP-RESP',
     })
   })
 })

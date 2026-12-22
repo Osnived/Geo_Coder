@@ -33,19 +33,64 @@ export interface ProviderCandidate {
 export type ProviderErrorCode =
   'RATE_LIMITED' | 'FORBIDDEN' | 'TIMEOUT' | 'NETWORK' | 'BAD_RESPONSE' | 'ABORTED'
 
+/** Prefijo de cada proveedor en los codigos de referencia. */
+const REFERENCE_PREFIX: Readonly<Record<string, string>> = {
+  overpass: 'OVP',
+  nominatim: 'NOM',
+  'nominatim-reverse': 'NOMR',
+  photon: 'PHO',
+  'photon-places': 'PHOL',
+}
+
+export interface ProviderErrorInfo {
+  /** Estado HTTP, si el proveedor llego a responder. */
+  readonly status?: number
+  /** Detalle tecnico para soporte: servidor, respuesta y duracion. */
+  readonly detail?: string
+}
+
 export class ProviderError extends Error {
   readonly code: ProviderErrorCode
   readonly provider: string
   /** True si reintentar tiene sentido. */
   readonly retryable: boolean
+  readonly status: number | undefined
+  readonly detail: string | undefined
 
-  constructor(provider: string, code: ProviderErrorCode, message: string, retryable = false) {
+  constructor(
+    provider: string,
+    code: ProviderErrorCode,
+    message: string,
+    retryable = false,
+    info: ProviderErrorInfo = {},
+  ) {
     super(message)
     this.name = 'ProviderError'
     this.provider = provider
     this.code = code
     this.retryable = retryable
+    this.status = info.status
+    this.detail = info.detail
   }
+
+  /** Codigo corto y estable para reportar el fallo, p. ej. "OVP-502". */
+  get reference(): string {
+    const prefix = REFERENCE_PREFIX[this.provider] ?? 'GEO'
+    const suffix: Record<ProviderErrorCode, string> = {
+      RATE_LIMITED: '429',
+      FORBIDDEN: String(this.status ?? 403),
+      TIMEOUT: 'TIMEOUT',
+      NETWORK: 'RED',
+      BAD_RESPONSE: this.status !== undefined && this.status >= 400 ? String(this.status) : 'RESP',
+      ABORTED: 'CANCEL',
+    }
+    return `${prefix}-${suffix[this.code]}`
+  }
+}
+
+/** Mensaje para la persona, con el codigo de referencia al final. */
+export function describeProviderError(error: ProviderError): string {
+  return `${error.message} (código ${error.reference})`
 }
 
 export interface SearchOptions {

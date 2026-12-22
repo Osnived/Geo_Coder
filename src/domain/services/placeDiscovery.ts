@@ -40,7 +40,11 @@ export interface PlaceDiscoveryProvider {
   readonly name: string
   discover(
     query: DiscoveryQuery,
-    options?: { readonly signal?: AbortSignal },
+    options?: {
+      readonly signal?: AbortSignal
+      /** Se llama antes de cada nuevo intento, con su numero y el total. */
+      readonly onRetry?: (attempt: number, total: number) => void
+    },
   ): Promise<DiscoveredPlace[]>
 }
 

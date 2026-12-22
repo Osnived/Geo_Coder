@@ -10,7 +10,7 @@ import type { EstablishmentRecord } from '../models/record'
 import type { RecordStatus } from '../models/status'
 
 import type { GeocoderProvider, ProviderCandidate } from './geocoderProvider'
-import { ProviderError } from './geocoderProvider'
+import { describeProviderError, ProviderError } from './geocoderProvider'
 import { buildQueries } from './queryBuilder'
 
 /**
@@ -131,7 +131,7 @@ function isUnavailable(error: unknown): boolean {
 
 function toAttemptError(error: unknown): { code: string; message: string } {
   return error instanceof ProviderError
-    ? { code: error.code, message: error.message }
+    ? { code: error.code, message: describeProviderError(error) }
     : { code: 'UNKNOWN', message: error instanceof Error ? error.message : 'Error' }
 }
 

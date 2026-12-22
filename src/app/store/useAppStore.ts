@@ -22,7 +22,7 @@ import {
   type GeocodeOutcome,
 } from '@/domain/services/geocoderService'
 import { buildDiscoveryRecords, parseBrand } from '@/domain/services/placeDiscovery'
-import { ProviderError } from '@/domain/services/geocoderProvider'
+import { describeProviderError, ProviderError } from '@/domain/services/geocoderProvider'
 import { completeComponents, hasMissingAddress } from '@/domain/services/reverseGeocoder'
 import { resolveCountry } from '@/domain/services/queryBuilder'
 import {
@@ -178,7 +178,7 @@ async function enrichPlaces(
         (error.code === 'RATE_LIMITED' || error.code === 'FORBIDDEN')
       ) {
         set({
-          discoveryError: `${error.message} Se conservan las direcciones ya completadas.`,
+          discoveryError: `${describeProviderError(error)}. Se conservan las direcciones ya completadas.`,
         })
         break
       }
@@ -258,6 +258,7 @@ async function ensureManualBatch(
 
 function describeError(error: unknown): string {
   if (isExcelReadError(error)) return error.message
+  if (error instanceof ProviderError) return describeProviderError(error)
   if (error instanceof Error) return error.message
   return 'Error desconocido al leer el archivo.'
 }
@@ -705,6 +706,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
   discoveryQuery: null,
   discoveredPlaces: [],
   discoveryError: null,
+  discoveryErrorDetail: null,
+  discoveryRetry: null,
   discoveryProgress: { done: 0, total: 0 },
 
   searchPlaces: async (brand, countryCode) => {
@@ -714,6 +717,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
         discoveryStatus: 'error',
         discoveryQuery: null,
         discoveredPlaces: [],
+        discoveryErrorDetail: null,
+        discoveryRetry: null,
         discoveryError:
           'La marca debe tener de 2 a 60 caracteres: letras, números, espacios, apóstrofes o guiones.',
       })
@@ -727,6 +732,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
         discoveryQuery: null,
         discoveredPlaces: [],
         discoveryError: 'Elige un país válido.',
+        discoveryErrorDetail: null,
+        discoveryRetry: null,
       })
       return
     }
@@ -740,18 +747,32 @@ export const useAppStore = create<AppState>()((set, get) => ({
       discoveryQuery: null,
       discoveredPlaces: [],
       discoveryError: null,
+      discoveryErrorDetail: null,
+      discoveryRetry: null,
       discoveryProgress: { done: 0, total: 0 },
     })
 
     try {
       const query = { brand: cleanBrand, country }
-      const places = await getDiscoveryProvider().discover(query, { signal })
+      const places = await getDiscoveryProvider().discover(query, {
+        signal,
+        onRetry: (attempt, total) => {
+          set({ discoveryRetry: { attempt, total } })
+        },
+      })
       if (signal.aborted) return
       set({ discoveryStatus: 'ready', discoveryQuery: query, discoveredPlaces: places })
       await enrichPlaces(get, set, signal)
     } catch (error) {
       if (signal.aborted) return
-      set({ discoveryStatus: 'error', discoveryError: describeError(error) })
+      set({
+        discoveryStatus: 'error',
+        discoveryError: describeError(error),
+        discoveryErrorDetail:
+          error instanceof ProviderError && error.detail
+            ? `${new Date().toISOString()}\n${error.detail}`
+            : null,
+      })
     }
   },
 
@@ -805,6 +826,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
       discoveryQuery: null,
       discoveredPlaces: [],
       discoveryError: null,
+      discoveryErrorDetail: null,
+      discoveryRetry: null,
       discoveryProgress: { done: 0, total: 0 },
     })
   },

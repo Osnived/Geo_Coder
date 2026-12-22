@@ -23,7 +23,12 @@ import { buildUrl, fetchJson } from '../http'
  * Se piden con `out center` para que los poligonos (edificios) traigan un punto.
  */
 
-const ENDPOINT = 'https://overpass-api.de/api/interpreter'
+/** En orden de preferencia; los reintentos van alternando. */
+const ENDPOINTS: readonly string[] = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+]
+const RETRY_BASE_DELAY_MS = 2000
 const PROVIDER = 'overpass'
 
 interface OverpassElement {
@@ -140,23 +145,49 @@ export function parseOverpassResponse(payload: OverpassResponse): DiscoveredPlac
 }
 
 export function createOverpassProvider(
-  options: { endpoint?: string } = {},
+  options: { endpoints?: readonly string[]; sleep?: (ms: number) => Promise<void> } = {},
 ): PlaceDiscoveryProvider {
-  const endpoint = options.endpoint ?? ENDPOINT
+  const endpoints = options.endpoints ?? ENDPOINTS
+  const sleep = options.sleep ?? ((ms) => new Promise<void>((done) => setTimeout(done, ms)))
+  const total = OVERPASS_POLICY.maxRetries + 1
 
   return {
     name: PROVIDER,
 
     async discover(query, discoverOptions = {}) {
-      const url = buildUrl(endpoint, { data: buildOverpassQuery(query) })
+      const data = buildOverpassQuery(query)
+      const { signal, onRetry } = discoverOptions
+      const failures: string[] = []
 
-      const payload = await fetchJson<OverpassResponse>(url, {
-        provider: PROVIDER,
-        timeoutMs: OVERPASS_POLICY.timeoutMs,
-        ...(discoverOptions.signal ? { signal: discoverOptions.signal } : {}),
-      })
+      for (let attempt = 1; ; attempt += 1) {
+        const endpoint = endpoints[(attempt - 1) % endpoints.length] ?? ''
+        try {
+          const payload = await fetchJson<OverpassResponse>(buildUrl(endpoint, { data }), {
+            provider: PROVIDER,
+            timeoutMs: OVERPASS_POLICY.timeoutMs,
+            ...(signal ? { signal } : {}),
+          })
+          return parseOverpassResponse(payload)
+        } catch (error) {
+          if (!(error instanceof ProviderError) || error.code === 'ABORTED') throw error
 
-      return parseOverpassResponse(payload)
+          failures.push(
+            `Intento ${String(attempt)}: ${error.reference} · ${error.detail ?? new URL(endpoint).host}`,
+          )
+          if (!error.retryable || attempt >= total) {
+            throw new ProviderError(PROVIDER, error.code, error.message, error.retryable, {
+              ...(error.status === undefined ? {} : { status: error.status }),
+              detail: failures.join('\n'),
+            })
+          }
+
+          await sleep(RETRY_BASE_DELAY_MS * 2 ** (attempt - 1))
+          if (signal?.aborted) {
+            throw new ProviderError(PROVIDER, 'ABORTED', 'Peticion cancelada.')
+          }
+          onRetry?.(attempt + 1, total)
+        }
+      }
     },
   }
 }

@@ -174,6 +174,10 @@ export interface DiscoverySlice {
   /** Locales encontrados, todavia sin guardar. */
   readonly discoveredPlaces: readonly DiscoveredPlace[]
   readonly discoveryError: string | null
+  /** Detalle tecnico del ultimo fallo de busqueda, para soporte. */
+  readonly discoveryErrorDetail: string | null
+  /** Intento en curso cuando la busqueda se esta reintentando. */
+  readonly discoveryRetry: { readonly attempt: number; readonly total: number } | null
   /** Avance de la geocodificacion inversa: locales ya tratados y total. */
   readonly discoveryProgress: { readonly done: number; readonly total: number }
   /** Busca locales de una marca en un pais. Solo muestra resultados; no guarda nada. */

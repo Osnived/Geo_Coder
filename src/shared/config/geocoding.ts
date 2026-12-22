@@ -73,12 +73,12 @@ export const AMBIGUITY_DELTA = 0.05
 
 /**
  * Overpass es el servicio de consultas de OpenStreetMap. Su politica pide un
- * uso justo: una peticion a la vez. No se reintenta en automatico; el usuario
- * vuelve a pulsar Buscar si la respuesta falla.
+ * uso justo: una peticion a la vez. Los reintentos esperan cada vez mas y
+ * alternan entre el servidor principal y el alternativo.
  */
 export const OVERPASS_POLICY: RequestPolicy = {
   requestsPerSecond: 1,
-  maxRetries: 0,
+  maxRetries: 2,
   timeoutMs: 120_000,
   batchSize: 1,
 }
