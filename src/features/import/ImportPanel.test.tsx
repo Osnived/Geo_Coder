@@ -97,11 +97,11 @@ describe('ImportPanel', () => {
     expect(templateClasses).toContain('border-accent')
     expect(templateClasses).toContain('text-accent')
     expect(templateClasses).toContain('bg-accent-soft')
-    expect(templateClasses).not.toContain('bg-accent')
+    expect(templateClasses).not.toContain('bg-accent-solid')
 
     const primary = screen
       .getAllByRole('button')
-      .filter((button) => button.className.split(/\s+/).includes('bg-accent'))
+      .filter((button) => button.className.split(/\s+/).includes('bg-accent-solid'))
     expect(primary).toHaveLength(1)
     expect(primary[0]).toHaveAccessibleName('Seleccionar archivo')
   })
@@ -121,6 +121,6 @@ describe('ImportPanel', () => {
     expect(template).toBeVisible()
     const templateClasses = template.className.split(/\s+/)
     expect(templateClasses).toContain('bg-accent-soft')
-    expect(templateClasses).not.toContain('bg-accent')
+    expect(templateClasses).not.toContain('bg-accent-solid')
   })
 })

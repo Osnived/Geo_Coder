@@ -82,6 +82,14 @@ Cada entrada lleva el recuento de lo que queda por hacer en esa etapa. El select
 | `AUTH-RED`    | No se pudo conectar con el servicio de autenticación                       |
 | `AUTH-CONFIG` | Faltan variables de entorno o el schema `geocoder` no está expuesto (`PGRST106`) |
 
+### Tema claro y oscuro
+
+El selector **Tema** tiene tres opciones: **Claro**, **Oscuro** y **Sistema**. Por defecto sigue **Sistema**, que sigue en vivo la preferencia `prefers-color-scheme` del navegador. La elección se guarda en `localStorage` (`geocoder.theme`).
+
+Está en la barra lateral, junto al usuario, y también en la página de inicio y en el inicio de sesión. Un script en `<head>` aplica el tema antes del primer pintado para evitar destellos; el globo, el nombre «Geocoder», el esqueleto de carga y el mapa de OpenStreetMap también respetan el tema oscuro. El mapa atenúa las teselas con un filtro y mantiene legibles las chinchetas, los controles y la atribución.
+
+La paleta se define con los tokens de `src/index.css` (el tema oscuro los redefine bajo `html.dark`) y usa `color-scheme` para que selectores, casillas y barras de desplazamiento nativas sigan el tema. Los bordes de tarjetas, tablas y separadores se mantienen visibles en ambos temas, y el texto cumple un contraste mínimo de 4,5:1.
+
 ### Métricas
 
 Primera pantalla tras iniciar sesión. Se calcula a partir de los registros reales:

@@ -23,7 +23,7 @@ const MAP_COPIES = [0, MAP_TILE_WIDTH, MAP_TILE_WIDTH * 2] as const
 const WORLD_MAP_PATH = /<path\b[^>]*\bd="([^"]+)"/.exec(worldMapSvg)?.[1] ?? ''
 
 const OUTER_STYLE: CSSProperties = {
-  backgroundColor: '#F8FAFC',
+  backgroundColor: 'var(--color-canvas, #F8FAFC)',
   minHeight: '100%',
   height: '100%',
   display: 'flex',
@@ -32,7 +32,7 @@ const OUTER_STYLE: CSSProperties = {
   padding: 32,
   boxSizing: 'border-box',
   fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
-  color: '#0F172A',
+  color: 'var(--color-ink, #0F172A)',
   lineHeight: 1.5,
   WebkitFontSmoothing: 'antialiased',
 }
@@ -82,7 +82,7 @@ const BRAND_TEXT_STYLE: CSSProperties = {
   fontSize: 18,
   fontWeight: 600,
   letterSpacing: '-0.02em',
-  color: '#0F172A',
+  color: 'var(--color-ink, #0F172A)',
 }
 
 /** Solo para lectores de pantalla: nunca se muestra texto de «Cargando». */
@@ -118,16 +118,65 @@ interface GlobeProps {
 function GlobeContent({ clipId, mapStrip, targetRing, targetDot }: GlobeProps) {
   return (
     <>
-      <circle cx="180" cy="100" r="54" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.5" />
+      <circle
+        className="geo-globe-sphere"
+        cx="180"
+        cy="100"
+        r="54"
+        fill="#FFFFFF"
+        stroke="#CBD5E1"
+        strokeWidth="1.5"
+      />
       <g clipPath={`url(#${clipId})`}>
         <g transform="translate(72 44) scale(0.32)">{mapStrip}</g>
         {/* Meridianos y paralelos suaves sobre el mapamundi */}
-        <ellipse cx="180" cy="100" rx="26" ry="54" fill="none" stroke="#E2E8F0" strokeWidth="1" />
-        <line x1="126" y1="100" x2="234" y2="100" stroke="#E2E8F0" strokeWidth="1" />
-        <line x1="132" y1="74" x2="228" y2="74" stroke="#E2E8F0" strokeWidth="0.9" />
-        <line x1="132" y1="126" x2="228" y2="126" stroke="#E2E8F0" strokeWidth="0.9" />
+        <ellipse
+          className="geo-globe-grid"
+          cx="180"
+          cy="100"
+          rx="26"
+          ry="54"
+          fill="none"
+          stroke="#E2E8F0"
+          strokeWidth="1"
+        />
+        <line
+          className="geo-globe-grid"
+          x1="126"
+          y1="100"
+          x2="234"
+          y2="100"
+          stroke="#E2E8F0"
+          strokeWidth="1"
+        />
+        <line
+          className="geo-globe-grid"
+          x1="132"
+          y1="74"
+          x2="228"
+          y2="74"
+          stroke="#E2E8F0"
+          strokeWidth="0.9"
+        />
+        <line
+          className="geo-globe-grid"
+          x1="132"
+          y1="126"
+          x2="228"
+          y2="126"
+          stroke="#E2E8F0"
+          strokeWidth="0.9"
+        />
       </g>
-      <circle cx="180" cy="100" r="54" fill="none" stroke="#94A3B8" strokeWidth="1.25" />
+      <circle
+        className="geo-globe-outline"
+        cx="180"
+        cy="100"
+        r="54"
+        fill="none"
+        stroke="#94A3B8"
+        strokeWidth="1.25"
+      />
       {targetRing}
       {targetDot}
     </>
@@ -178,6 +227,7 @@ export function LoadingScreen({
 
   const targetRing = reducedMotion ? (
     <circle
+      className="geo-globe-target-ring"
       data-target-ring=""
       cx="188"
       cy="88"
@@ -189,6 +239,7 @@ export function LoadingScreen({
     />
   ) : (
     <m.circle
+      className="geo-globe-target-ring"
       data-target-ring=""
       cx="188"
       cy="88"
@@ -211,9 +262,18 @@ export function LoadingScreen({
   )
 
   const targetDot = reducedMotion ? (
-    <circle data-target-dot="" cx="188" cy="88" r="4.5" fill="#0F766E" style={{ opacity: 0 }} />
+    <circle
+      className="geo-globe-target-dot"
+      data-target-dot=""
+      cx="188"
+      cy="88"
+      r="4.5"
+      fill="#0F766E"
+      style={{ opacity: 0 }}
+    />
   ) : (
     <m.circle
+      className="geo-globe-target-dot"
       data-target-dot=""
       cx="188"
       cy="88"
@@ -297,7 +357,13 @@ export function LoadingScreen({
                 <clipPath id={clipId}>
                   <circle cx="180" cy="100" r="54" />
                 </clipPath>
-                <path id={mapId} d={WORLD_MAP_PATH} fill="#CBD5E1" fillRule="evenodd" />
+                <path
+                  className="geo-globe-map"
+                  id={mapId}
+                  d={WORLD_MAP_PATH}
+                  fill="#CBD5E1"
+                  fillRule="evenodd"
+                />
               </defs>
               {globe}
             </svg>

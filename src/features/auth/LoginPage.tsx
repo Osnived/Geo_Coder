@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 
 import { useAuth } from '@/app/auth/useAuth'
+import { ThemeSelector } from '@/app/theme/ThemeSelector'
 import { BrandMark, Icon } from '@/components/ui/icons'
 import { Button, Callout, Field, TextInput } from '@/components/ui/primitives'
 import { authError, type AuthError } from '@/domain/services/auth'
@@ -32,11 +33,12 @@ export function LoginPage({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="bg-canvas map-grid flex min-h-full flex-col px-4 py-6 sm:px-8 sm:py-8">
-      <div className="flex justify-start">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" onClick={onBack} className="-ml-2 px-2">
           <Icon name="arrowLeft" size={16} />
           Volver al inicio
         </Button>
+        <ThemeSelector />
       </div>
 
       <main className="flex flex-1 items-center justify-center py-8 sm:py-12">

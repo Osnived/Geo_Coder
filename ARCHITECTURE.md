@@ -28,6 +28,7 @@ src/
 │   ├── AppShell.tsx               estructura de las pantallas autenticadas
 │   ├── Sidebar.tsx                navegación, país y cierre de sesión
 │   ├── auth/                      sesión activa, puerto AuthPort y logger
+│   ├── theme/                     tema claro/oscuro/sistema, selector y persistencia
 │   ├── tabs.ts                    secciones, agrupadas por etapa del flujo
 │   ├── navigationContext.ts       ir de una sección a otra desde dentro
 │   └── store/                     estado global (Zustand) y orquestación
@@ -234,6 +235,12 @@ Cada estado lleva un símbolo además del color y del texto (`✓ Encontrado`, `
 
 Los colores de estado están al 45 % de luminosidad y sus fondos suaves al 96,5 %, para cumplir 4,5:1 en los dos usos que tienen: texto sobre fondo suave y texto blanco sobre color pleno. `ink-faint` no cumple ese contraste a propósito y está reservado a lo decorativo; el texto secundario usa `ink-muted`.
 
+### Tema claro y oscuro por tokens
+
+El tema se resuelve en `app/theme`: tres opciones (Claro, Oscuro y Sistema), guardadas en `localStorage` (`geocoder.theme`). `html.dark` redefine los tokens de `src/index.css` y los componentes siguen usando los mismos nombres, sin variantes `dark:` salvo donde el color es fijo (marca, mapa, pantallas de carga). El script de `<head>` aplica la clase antes del primer pintado para evitar destellos; la pantalla de carga estática y el esqueleto llevan sus propias reglas oscuras porque se pintan antes de que cargue el CSS de la aplicación.
+
+`accent-solid` separa el acento de texto (más claro en oscuro) del relleno que lleva texto blanco, para que ambos mantengan 4,5:1. Leaflet recibe tokens para controles, popups y atribución, y en oscuro un filtro CSS atenúa solo las teselas.
+
 ### ExcelJS en lugar de SheetJS (`xlsx`)
 
 La versión de `xlsx` publicada en npm arrastra vulnerabilidades sin parchear; las corregidas solo se distribuyen desde el CDN propio de SheetJS. ExcelJS está mantenido y no tiene CVEs abiertos.
@@ -324,7 +331,7 @@ Los errores de proveedores con sesión se registran además en `geocoder.error_l
 
 ## Pruebas
 
-906 tests con Vitest.
+926 tests con Vitest.
 
 - **Dominio** — detección de columnas contra los ejemplos de la especificación, similitud de textos con acentos y abreviaturas, validación, normalización, construcción de consultas, scoring señal a señal, transiciones de revisión, política de reintentos, agrupación, depurado de sugerencias, exportación, saneado de la IA.
 - **Infraestructura** — se generan archivos `.xlsx` y CSV reales en memoria y se vuelven a leer, incluido un ciclo completo escribir-leer. Los tests corren en jsdom, que resuelve el build de navegador de ExcelJS: si se rompiera, se detectaría aquí.

@@ -83,7 +83,9 @@ describe('MetricsPanel sin registros', () => {
     expect(
       screen.getAllByText(/Límite de referencia de la app, no un cupo del proveedor/),
     ).toHaveLength(3)
-    expect(screen.getByRole('button', { name: 'Comprobar' }).className).not.toContain('bg-accent')
+    expect(screen.getByRole('button', { name: 'Comprobar' }).className).not.toContain(
+      'bg-accent-solid',
+    )
     expect(await screen.findByText(/Última comprobación/)).toBeInTheDocument()
   })
 })

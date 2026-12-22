@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#F8FAFC" />
+    <meta name="theme-color" content="#f1f5f9" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <title>Geocoder</title>
@@ -13,12 +13,42 @@
           document.documentElement.classList.add('geo-has-session')
         }
       } catch {}
+      try {
+        var storedTheme = null
+        try {
+          storedTheme = localStorage.getItem('geocoder.theme')
+        } catch {}
+        var theme =
+          storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
+            ? storedTheme
+            : 'system'
+        var prefersDark = false
+        try {
+          prefersDark =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches
+        } catch {}
+        var isDark = theme === 'dark' || (theme === 'system' && prefersDark)
+        document.documentElement.classList.toggle('dark', isDark)
+        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light'
+        var themeColorMeta = document.querySelector('meta[name="theme-color"]')
+        if (themeColorMeta) {
+          themeColorMeta.setAttribute('content', isDark ? '#0b1220' : '#f1f5f9')
+        }
+      } catch {}
     </script>
   </head>
   <body>
     <div id="root">
       <!-- Pantalla de carga previa a React: CSS y SVG en linea, sin peticiones externas. React la sustituye al montar. -->
       <style>
+        :root,
+        html {
+          color-scheme: light;
+        }
+        html.dark {
+          color-scheme: dark;
+        }
         html,
         body,
         #root {
@@ -267,6 +297,62 @@
           .geo-skel__page { padding: 56px 32px 32px; }
         }
         @media (min-width: 1280px) { .geo-skel__kpis { grid-template-columns: repeat(5, 1fr); } }
+
+        /* Tema oscuro (clase `dark` fijada antes del primer pintado en <head>). */
+        html.dark body,
+        html.dark .geo-load {
+          background: #0b1220;
+          color: #f1f5f9;
+        }
+        html.dark .geo-load__brand span {
+          color: #f1f5f9;
+        }
+        html.dark .geo-load__brand svg path,
+        html.dark .geo-load__brand svg circle {
+          stroke: #2dd4bf;
+        }
+        html.dark #geo-world-map {
+          fill: #52627a;
+        }
+        html.dark .geo-globe-sphere {
+          fill: #131c2e;
+          stroke: #52627a;
+        }
+        html.dark .geo-globe-grid {
+          stroke: #1f2d42;
+        }
+        html.dark .geo-globe-outline {
+          stroke: #94a3b8;
+        }
+        html.dark .geo-load__target-ring {
+          stroke: #2dd4bf;
+        }
+        html.dark .geo-load__target-dot {
+          fill: #2dd4bf;
+        }
+        html.dark .geo-skel {
+          background: #0b1220;
+        }
+        html.dark .geo-skel i {
+          background: #1f2d42;
+        }
+        html.dark .geo-skel__side {
+          background: #131c2e;
+          border-right-color: #52627a;
+        }
+        html.dark .geo-skel__country {
+          border-bottom-color: #52627a;
+        }
+        html.dark .geo-skel__group {
+          border-top-color: #52627a;
+        }
+        html.dark .geo-skel__user {
+          border-top-color: #52627a;
+        }
+        html.dark .geo-skel__card {
+          background: #131c2e;
+          border-color: #52627a;
+        }
       </style>
 
       <div class="geo-load" role="status" aria-live="polite">
@@ -283,7 +369,7 @@
               </defs>
 
               <g class="geo-load__globe">
-                <circle cx="180" cy="100" r="54" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+                <circle cx="180" cy="100" r="54" class="geo-globe-sphere" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
                 <g clip-path="url(#geo-globe-clip)">
                   <g transform="translate(72 44) scale(0.32)">
                     <g class="geo-load__strip">
@@ -293,12 +379,12 @@
                     </g>
                   </g>
                   <!-- Meridianos y paralelos suaves sobre el mapamundi -->
-                  <ellipse cx="180" cy="100" rx="26" ry="54" fill="none" stroke="#E2E8F0" stroke-width="1" />
-                  <line x1="126" y1="100" x2="234" y2="100" stroke="#E2E8F0" stroke-width="1" />
-                  <line x1="132" y1="74" x2="228" y2="74" stroke="#E2E8F0" stroke-width="0.9" />
-                  <line x1="132" y1="126" x2="228" y2="126" stroke="#E2E8F0" stroke-width="0.9" />
+                  <ellipse class="geo-globe-grid" cx="180" cy="100" rx="26" ry="54" fill="none" stroke="#E2E8F0" stroke-width="1" />
+                  <line class="geo-globe-grid" x1="126" y1="100" x2="234" y2="100" stroke="#E2E8F0" stroke-width="1" />
+                  <line class="geo-globe-grid" x1="132" y1="74" x2="228" y2="74" stroke="#E2E8F0" stroke-width="0.9" />
+                  <line class="geo-globe-grid" x1="132" y1="126" x2="228" y2="126" stroke="#E2E8F0" stroke-width="0.9" />
                 </g>
-                <circle cx="180" cy="100" r="54" fill="none" stroke="#94A3B8" stroke-width="1.25" />
+                <circle class="geo-globe-outline" cx="180" cy="100" r="54" fill="none" stroke="#94A3B8" stroke-width="1.25" />
                 <circle class="geo-load__target-ring" cx="188" cy="88" r="10" fill="none" stroke="#0F766E" stroke-width="1.75" />
                 <circle class="geo-load__target-dot" cx="188" cy="88" r="4.5" fill="#0F766E" />
               </g>

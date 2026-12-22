@@ -1,5 +1,7 @@
 import type { ReactNode, SVGProps } from 'react'
 
+import { cx } from '@/shared/cx'
+
 /**
  * Iconos SVG propios de Geocoder.
  *
@@ -38,6 +40,9 @@ export type IconName =
   | 'refresh'
   | 'pause'
   | 'play'
+  | 'sun'
+  | 'moon'
+  | 'monitor'
 
 const PATHS: Record<IconName, ReactNode> = {
   metrics: (
@@ -228,6 +233,27 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   play: <path d="m8 5 11 7-11 7Z" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2" />
+      <path d="M12 20v2" />
+      <path d="m4.9 4.9 1.4 1.4" />
+      <path d="m17.7 17.7 1.4 1.4" />
+      <path d="M2 12h2" />
+      <path d="M20 12h2" />
+      <path d="m4.9 19.1 1.4-1.4" />
+      <path d="m17.7 6.3 1.4-1.4" />
+    </>
+  ),
+  moon: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5Z" />,
+  monitor: (
+    <>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8" />
+      <path d="M12 16v4" />
+    </>
+  ),
 }
 
 export function Icon({
@@ -271,18 +297,18 @@ export function BrandMark({ size = 28, className }: { size?: number; className?:
       fill="none"
       aria-hidden="true"
       focusable="false"
-      className={className}
+      className={cx('text-accent', className)}
     >
       <path
         d="M16 3.5c-4.7 0-8.4 3.7-8.4 8.3 0 6.2 8.4 13.7 8.4 13.7s8.4-7.5 8.4-13.7c0-4.6-3.7-8.3-8.4-8.3Z"
-        stroke="#0F766E"
+        stroke="currentColor"
         strokeWidth="2"
         strokeLinejoin="round"
       />
-      <circle cx="16" cy="11.8" r="2.8" stroke="#0F766E" strokeWidth="2" />
+      <circle cx="16" cy="11.8" r="2.8" stroke="currentColor" strokeWidth="2" />
       <path
         d="M4 26.5h24M4 22.5h4M24 22.5h4M8 30.5h16M4 26.5v4M28 26.5v4"
-        stroke="#0F766E"
+        stroke="currentColor"
         strokeWidth="1.6"
         strokeLinecap="round"
       />

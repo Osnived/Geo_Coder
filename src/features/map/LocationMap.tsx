@@ -81,7 +81,7 @@ function escapeHtml(value: string): string {
 }
 
 function pinIcon(selected: boolean, badge?: string): L.DivIcon {
-  const fill = selected ? 'var(--color-accent, #0f766e)' : 'var(--color-warn, #b45309)'
+  const fill = selected ? 'var(--color-accent-solid, #0f766e)' : 'var(--color-warn-solid, #b45309)'
   const size: [number, number] = selected ? [30, 40] : [24, 32]
 
   const center =
@@ -108,7 +108,9 @@ function pinIcon(selected: boolean, badge?: string): L.DivIcon {
 /** Globo con el numero de puntos que esconde. Crece con la cantidad. */
 function clusterIcon(count: number, hasSelected: boolean): L.DivIcon {
   const size = count < 10 ? 34 : count < 100 ? 42 : 52
-  const fill = hasSelected ? 'var(--color-accent, #2563eb)' : 'var(--color-warn, #b45309)'
+  const fill = hasSelected
+    ? 'var(--color-accent-solid, #0f766e)'
+    : 'var(--color-warn-solid, #b45309)'
 
   return L.divIcon({
     className: '',

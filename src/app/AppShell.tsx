@@ -49,7 +49,7 @@ export function AppShell({
         <button
           type="button"
           aria-label="Cerrar el menú"
-          className="fixed inset-0 z-20 bg-black/30 md:hidden"
+          className="bg-overlay fixed inset-0 z-20 md:hidden"
           onClick={() => {
             setNavOpen(false)
           }}
@@ -58,7 +58,8 @@ export function AppShell({
 
       <main
         className={cx(
-          'flex min-w-0 flex-1 flex-col',
+          // `relative` contiene los textos `sr-only` (absolutos) dentro del scroll.
+          'relative flex min-w-0 flex-1 flex-col',
           // Las vistas altas no desplazan la pagina: lo hacen por dentro.
           // Por debajo de `lg` apilan sus columnas y la pagina se desplaza.
           fillsHeight ? 'overflow-y-auto lg:overflow-hidden' : 'overflow-y-auto',

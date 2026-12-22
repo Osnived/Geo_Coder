@@ -92,11 +92,11 @@ describe('DataPanel', () => {
 
     // El boton de carga es el unico primario de la pestana.
     const select = screen.getByRole('button', { name: 'Seleccionar archivo' })
-    expect(select.className.split(/\s+/)).toContain('bg-accent')
+    expect(select.className.split(/\s+/)).toContain('bg-accent-solid')
     expect(
       screen
         .getAllByRole('button')
-        .filter((button) => button.className.split(/\s+/).includes('bg-accent')),
+        .filter((button) => button.className.split(/\s+/).includes('bg-accent-solid')),
     ).toHaveLength(1)
 
     // Enlaces rapidos a las otras dos pestanas.
@@ -203,6 +203,6 @@ describe('DataPanel', () => {
 
     expect(useAppStore.getState().retry.minimumSuccessPercentage).toBe(60)
     expect(screen.getByText('Configuración guardada.')).toBeInTheDocument()
-    expect(save.className.split(/\s+/)).not.toContain('bg-accent')
+    expect(save.className.split(/\s+/)).not.toContain('bg-accent-solid')
   })
 })

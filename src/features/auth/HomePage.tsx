@@ -1,3 +1,4 @@
+import { ThemeSelector } from '@/app/theme/ThemeSelector'
 import { BrandMark, Icon, type IconName } from '@/components/ui/icons'
 import { Button, Card } from '@/components/ui/primitives'
 
@@ -32,15 +33,18 @@ const STEPS: readonly {
 export function HomePage({ onSignIn }: { onSignIn: () => void }) {
   return (
     <div className="bg-surface text-ink flex min-h-full flex-col">
-      <header className="border-border-subtle bg-surface h-16 shrink-0 border-b">
-        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <header className="border-border-subtle bg-surface min-h-16 shrink-0 border-b">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
           <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
             <BrandMark size={28} />
             <span>Geocoder</span>
           </span>
-          <Button variant="primary" onClick={onSignIn}>
-            Iniciar sesión
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <ThemeSelector />
+            <Button variant="primary" onClick={onSignIn}>
+              Iniciar sesión
+            </Button>
+          </div>
         </div>
       </header>
 

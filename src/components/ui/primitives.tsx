@@ -16,11 +16,12 @@ import { Icon, type IconName } from './icons'
 type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'ghost' | 'danger'
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-white hover:bg-accent-hover',
+  primary: 'bg-accent-solid text-white hover:bg-accent-solid-hover',
   secondary: 'border-border-strong bg-surface text-ink hover:bg-surface-sunken border',
   soft: 'border-accent bg-accent-soft text-accent hover:bg-accent-soft/70 hover:text-accent-hover border',
   ghost: 'text-ink-muted hover:bg-surface-sunken hover:text-ink',
-  danger: 'bg-danger-soft text-danger border-danger/30 hover:bg-danger border hover:text-white',
+  danger:
+    'bg-danger-soft text-danger border-danger/30 hover:bg-danger-solid border hover:text-white',
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

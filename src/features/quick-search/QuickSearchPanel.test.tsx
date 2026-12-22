@@ -143,7 +143,7 @@ describe('QuickSearchPanel: formulario y búsqueda', () => {
     expect(screen.getByText('Busca una cadena o un local')).toBeInTheDocument()
 
     const initialSearchButton = screen.getByRole('button', { name: 'Buscar' })
-    expect(initialSearchButton.className).toContain('bg-accent')
+    expect(initialSearchButton.className).toContain('bg-accent-solid')
 
     await user.selectOptions(screen.getByLabelText('País'), 'MX')
     await user.click(screen.getByRole('radio', { name: 'Local concreto' }))
@@ -183,9 +183,11 @@ describe('QuickSearchPanel: formulario y búsqueda', () => {
     expect(map).toHaveAttribute('data-height', 'h-80')
 
     const saveButton = screen.getByRole('button', { name: 'Guardar 1 como grupo' })
-    expect(saveButton.className).toContain('bg-accent')
-    expect(screen.getByRole('button', { name: 'Buscar' }).className).not.toContain('bg-accent')
-    expect(document.querySelectorAll('button.bg-accent')).toHaveLength(1)
+    expect(saveButton.className).toContain('bg-accent-solid')
+    expect(screen.getByRole('button', { name: 'Buscar' }).className).not.toContain(
+      'bg-accent-solid',
+    )
+    expect(document.querySelectorAll('button.bg-accent-solid')).toHaveLength(1)
   })
 
   it('avisa de lista incompleta y muestra el fallo sin tapar los resultados', async () => {
@@ -330,7 +332,7 @@ describe('QuickSearchPanel: selección, copia y guardado', () => {
 
     await user.click(secondCheckbox)
     const saveButton = screen.getByRole('button', { name: 'Guardar 1 como grupo' })
-    expect(saveButton.className).toContain('bg-accent')
+    expect(saveButton.className).toContain('bg-accent-solid')
     await user.click(saveButton)
 
     expect(save).toHaveBeenCalledTimes(1)
@@ -406,7 +408,7 @@ describe('QuickSearchPanel: selección, copia y guardado', () => {
     expect(screen.getByLabelText('Marca o cadena')).toHaveValue('')
     expect(screen.getByLabelText('Ciudad')).toHaveValue('')
     const searchButton = screen.getByRole('button', { name: 'Buscar' })
-    expect(searchButton.className).toContain('bg-accent')
+    expect(searchButton.className).toContain('bg-accent-solid')
     expect(screen.queryByRole('button', { name: /Guardar/ })).not.toBeInTheDocument()
   })
 

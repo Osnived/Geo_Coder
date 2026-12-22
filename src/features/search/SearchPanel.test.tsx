@@ -70,7 +70,7 @@ describe('SearchPanel vacio', () => {
 
     const buttons = screen.getAllByRole('button', { name: 'Ir a Datos' })
     expect(buttons).toHaveLength(1)
-    expect(buttons[0]!.className).toContain('bg-accent')
+    expect(buttons[0]!.className).toContain('bg-accent-solid')
 
     await user.click(buttons[0]!)
     expect(go).toHaveBeenCalledWith('data')

@@ -13,7 +13,7 @@ describe('TemplateButton', () => {
     expect(classes).toContain('border-accent')
     expect(classes).toContain('text-accent')
     expect(classes).toContain('bg-accent-soft')
-    expect(classes).not.toContain('bg-accent')
+    expect(classes).not.toContain('bg-accent-solid')
     expect(button.querySelector('svg')).not.toBeNull()
   })
 })

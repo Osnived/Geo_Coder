@@ -49,6 +49,7 @@ describe('Sidebar', () => {
     const reviewButton = screen.getByRole('button', {
       name: /Revisión.*4 por decidir/,
     })
+    expect(screen.getByRole('group', { name: 'Tema' })).toBeInTheDocument()
     expect(reviewButton).toHaveAttribute('title', 'Comprobar y corregir resultados · 4 por decidir')
     expect(reviewButton).toHaveTextContent('4 por decidir')
     expect(screen.queryByText(/pendientes de revisión/i)).not.toBeInTheDocument()

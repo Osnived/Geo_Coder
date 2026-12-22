@@ -51,6 +51,7 @@ describe('LoginPage', () => {
     expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
     expect(screen.getByText('Ingresa con tu cuenta corporativa')).toBeInTheDocument()
     expect(screen.getByText('Geocoder')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Tema' })).toBeInTheDocument()
     expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('type', 'email')
     expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('autocomplete', 'email')
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password')

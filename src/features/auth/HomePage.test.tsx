@@ -26,6 +26,10 @@ describe('HomePage', () => {
     ).toBeInTheDocument()
 
     expect(screen.getByRole('heading', { level: 2, name: 'Cómo funciona' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Tema' })).toBeInTheDocument()
+    for (const option of ['Claro', 'Oscuro', 'Sistema']) {
+      expect(screen.getByRole('button', { name: option })).toBeInTheDocument()
+    }
     expect(
       screen.getByRole('heading', { level: 3, name: '1. Carga tus datos' }),
     ).toBeInTheDocument()

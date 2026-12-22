@@ -21,7 +21,7 @@ describe('MapStatusPanel', () => {
 
     expect(screen.getByRole('heading', { name: 'Estado de los mapas' })).toBeInTheDocument()
     const button = screen.getByRole('button', { name: 'Comprobar' })
-    expect(button.className).not.toContain('bg-accent')
+    expect(button.className).not.toContain('bg-accent-solid')
 
     for (const service of ['Nominatim', 'Photon', 'Overpass']) {
       const card = screen.getByRole('article', { name: `${service}: Disponible` })

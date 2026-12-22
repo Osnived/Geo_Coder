@@ -1,4 +1,5 @@
 import { useAppStore } from '@/app/store'
+import { ThemeSelector } from '@/app/theme/ThemeSelector'
 import { BrandMark, Icon, type IconName } from '@/components/ui/icons'
 import { needsReview } from '@/domain/services/reviewService'
 import { COUNTRIES, findCountryByCode } from '@/shared/countries'
@@ -174,7 +175,9 @@ export function Sidebar({
                         <span
                           className={cx(
                             'ml-auto rounded-full px-1.5 py-0.5 text-[11px] tabular-nums',
-                            active ? 'bg-white/60 text-accent' : 'bg-surface-sunken text-ink-muted',
+                            active
+                              ? 'bg-surface/60 text-accent'
+                              : 'bg-surface-sunken text-ink-muted',
                           )}
                         >
                           {badge}
@@ -195,35 +198,38 @@ export function Sidebar({
         ))}
       </nav>
 
-      {user ? (
-        <div className="border-border-subtle flex items-center gap-2.5 border-t px-4 py-3">
-          <span
-            aria-hidden="true"
-            className="bg-accent-soft text-accent flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-          >
-            {initialsOf(user.email)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-ink truncate text-xs font-medium" title={user.email}>
-              {user.email}
-            </p>
-            <p className="text-ink-muted text-[11px]">
-              {user.role === 'admin' ? 'Administrador' : 'Usuario'}
-            </p>
-          </div>
-          {onSignOut ? (
-            <button
-              type="button"
-              onClick={onSignOut}
-              aria-label="Cerrar sesión"
-              title="Cerrar sesión"
-              className="text-ink-muted hover:bg-surface-sunken hover:text-ink rounded-lg p-1.5"
+      <div className="border-border-subtle flex flex-col gap-3 border-t px-4 py-3">
+        <ThemeSelector className="w-full" />
+        {user ? (
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="bg-accent-soft text-accent flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
             >
-              <Icon name="logout" size={17} />
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+              {initialsOf(user.email)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-ink truncate text-xs font-medium" title={user.email}>
+                {user.email}
+              </p>
+              <p className="text-ink-muted text-[11px]">
+                {user.role === 'admin' ? 'Administrador' : 'Usuario'}
+              </p>
+            </div>
+            {onSignOut ? (
+              <button
+                type="button"
+                onClick={onSignOut}
+                aria-label="Cerrar sesión"
+                title="Cerrar sesión"
+                className="text-ink-muted hover:bg-surface-sunken hover:text-ink rounded-lg p-1.5"
+              >
+                <Icon name="logout" size={17} />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </aside>
   )
 }

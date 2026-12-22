@@ -82,7 +82,7 @@ describe('pantalla de Ajustes', () => {
 
     const save = screen.getByRole('button', { name: 'Guardar límites' })
     expect(save).toBeEnabled()
-    expect(save.className).not.toContain('bg-accent')
+    expect(save.className).not.toContain('bg-accent-solid')
     await user.click(save)
 
     expect(useAppStore.getState().serviceLimits).toEqual({
