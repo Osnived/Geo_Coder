@@ -313,8 +313,8 @@ export function LoadingScreen({
       }}
       transition={{
         duration: cycleSeconds,
-        times: [0, 0.08, 0.62, 0.76, 1],
-        ease: 'easeInOut',
+        times: [0, 0.08, 0.62, 0.72, 1],
+        ease: 'linear',
       }}
     >
       <GlobeContent
@@ -377,15 +377,13 @@ export function LoadingScreen({
                 data-brand=""
                 style={BRAND_OVERLAY_STYLE as MotionStyle}
                 initial={{ opacity: 0, y: 6, scale: 0.96 }}
-                animate={{
-                  opacity: [0, 0, 1, 1],
-                  y: [6, 6, 0, 0],
-                  scale: [0.96, 0.96, 1, 1],
-                }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                // Con retardo, y no con `times`: una curva global adelantaria
+                // la marca y se montaria sobre el globo.
                 transition={{
-                  duration: cycleSeconds,
-                  times: [0, 0.66, 0.8, 1],
-                  ease: [0.22, 1, 0.36, 1],
+                  delay: cycleSeconds * 0.7,
+                  duration: cycleSeconds * 0.16,
+                  ease: 'easeOut',
                 }}
               >
                 {brand}
